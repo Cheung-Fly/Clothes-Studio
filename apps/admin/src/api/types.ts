@@ -47,3 +47,30 @@ export interface PickupBatchResponse {
   date: string;
   batches: PickupBatch[];
 }
+
+export interface AdminStore {
+  id: number;
+  name: string;
+  address: string;
+  pickup_fee_cents: number;
+  return_fee_cents: number;
+  status: string;
+}
+
+export interface AdminService {
+  id: number;
+  category: string;
+  name: string;
+  unit_type: string;
+  price_cents: number;
+  status: string;
+}
+
+export interface AdminSlot {
+  id: number;
+  slot_date: string;
+  start_time: string;
+  leg_type: string;
+  capacity: number;
+  used: number;
+}

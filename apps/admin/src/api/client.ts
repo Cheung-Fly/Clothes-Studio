@@ -1,4 +1,7 @@
 import type {
+  AdminService,
+  AdminSlot,
+  AdminStore,
   Me,
   Order,
   OrderList,
@@ -151,5 +154,72 @@ export const api = {
       throw new ApiError(response.status, "照片加载失败", response.status);
     }
     return response.blob();
+  },
+  adminStores(): Promise<AdminStore[]> {
+    return request("/admin/stores");
+  },
+  adminCreateStore(payload: {
+    name: string;
+    address: string;
+    pickup_fee_cents: number;
+    return_fee_cents: number;
+  }): Promise<AdminStore> {
+    return request("/admin/stores", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  adminUpdateStore(
+    storeId: number,
+    payload: {
+      name?: string;
+      address?: string;
+      pickup_fee_cents?: number;
+      return_fee_cents?: number;
+      status?: string;
+    },
+  ): Promise<AdminStore> {
+    return request(`/admin/stores/${storeId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  adminServices(storeId: number): Promise<AdminService[]> {
+    return request(`/admin/stores/${storeId}/services`);
+  },
+  adminCreateService(
+    storeId: number,
+    payload: { category: string; name: string; unit_type: string; price_cents: number },
+  ): Promise<AdminService> {
+    return request(`/admin/stores/${storeId}/services`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  adminUpdateService(
+    serviceId: number,
+    payload: { name?: string; price_cents?: number; status?: string },
+  ): Promise<AdminService> {
+    return request(`/admin/services/${serviceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  adminSlots(storeId: number, date: string): Promise<AdminSlot[]> {
+    return request(`/admin/stores/${storeId}/slots${query({ date })}`);
+  },
+  adminUpsertSlot(
+    storeId: number,
+    payload: {
+      slot_date: string;
+      start_time: string;
+      leg_type: string;
+      capacity: number;
+    },
+  ): Promise<AdminSlot> {
+    return request(`/admin/stores/${storeId}/slots`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
   },
 };

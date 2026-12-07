@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Box, List } from "@element-plus/icons-vue";
+import { Box, Clock, Goods, List, Shop } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
 
@@ -8,6 +8,9 @@ import { useAuthStore } from "@/stores/auth";
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
+
+const isStaff = auth.me?.role === "STAFF";
+const isAdmin = auth.me?.role === "ADMIN";
 
 function logout(): void {
   auth.logout();
@@ -28,14 +31,30 @@ function logout(): void {
       </div>
 
       <el-menu :default-active="String(route.name ?? 'orders')" router class="menu">
-        <el-menu-item index="orders" :route="{ name: 'orders' }">
-          <el-icon><List /></el-icon>
-          <span>订单管理</span>
-        </el-menu-item>
-        <el-menu-item index="batches" :route="{ name: 'batches' }">
-          <el-icon><Box /></el-icon>
-          <span>取件批次</span>
-        </el-menu-item>
+        <template v-if="isStaff">
+          <el-menu-item index="orders" :route="{ name: 'orders' }">
+            <el-icon><List /></el-icon>
+            <span>订单管理</span>
+          </el-menu-item>
+          <el-menu-item index="batches" :route="{ name: 'batches' }">
+            <el-icon><Box /></el-icon>
+            <span>取件批次</span>
+          </el-menu-item>
+        </template>
+        <template v-if="isAdmin">
+          <el-menu-item index="config-stores" :route="{ name: 'config-stores' }">
+            <el-icon><Shop /></el-icon>
+            <span>网点配置</span>
+          </el-menu-item>
+          <el-menu-item index="config-services" :route="{ name: 'config-services' }">
+            <el-icon><Goods /></el-icon>
+            <span>服务配置</span>
+          </el-menu-item>
+          <el-menu-item index="config-slots" :route="{ name: 'config-slots' }">
+            <el-icon><Clock /></el-icon>
+            <span>时段配置</span>
+          </el-menu-item>
+        </template>
       </el-menu>
     </el-aside>
 

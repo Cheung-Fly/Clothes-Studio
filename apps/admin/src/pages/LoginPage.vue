@@ -21,7 +21,8 @@ async function submit(): Promise<void> {
   loading.value = true;
   try {
     await auth.login(account.value.trim(), password.value);
-    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/orders";
+    const fallback = auth.me?.role === "ADMIN" ? "/config/stores" : "/orders";
+    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : fallback;
     await router.replace(redirect);
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : "登录失败");
@@ -61,7 +62,7 @@ async function submit(): Promise<void> {
         </el-button>
       </el-form>
 
-      <p class="login__hint">演示账号 staff01 / Passw0rd!</p>
+      <p class="login__hint">员工 staff01 / 管理员 admin，密码 Passw0rd!</p>
     </div>
   </div>
 </template>

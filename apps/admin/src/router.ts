@@ -3,6 +3,10 @@ import { createRouter, createWebHistory } from "vue-router";
 import { getAccessToken } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 
+function defaultRoute(role?: string): { name: string } {
+  return role === "ADMIN" ? { name: "config-stores" } : { name: "orders" };
+}
+
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -18,25 +22,43 @@ export const router = createRouter({
       children: [
         {
           path: "",
-          redirect: { name: "orders" },
+          redirect: () => defaultRoute(useAuthStore().me?.role),
         },
         {
           path: "orders",
           name: "orders",
           component: () => import("@/pages/OrdersPage.vue"),
-          meta: { title: "订单管理" },
+          meta: { title: "订单管理", roles: ["STAFF"] },
         },
         {
           path: "batches",
           name: "batches",
           component: () => import("@/pages/BatchesPage.vue"),
-          meta: { title: "取件批次" },
+          meta: { title: "取件批次", roles: ["STAFF"] },
+        },
+        {
+          path: "config/stores",
+          name: "config-stores",
+          component: () => import("@/pages/ConfigStoresPage.vue"),
+          meta: { title: "网点配置", roles: ["ADMIN"] },
+        },
+        {
+          path: "config/services",
+          name: "config-services",
+          component: () => import("@/pages/ConfigServicesPage.vue"),
+          meta: { title: "服务配置", roles: ["ADMIN"] },
+        },
+        {
+          path: "config/slots",
+          name: "config-slots",
+          component: () => import("@/pages/ConfigSlotsPage.vue"),
+          meta: { title: "时段配置", roles: ["ADMIN"] },
         },
       ],
     },
     {
       path: "/:pathMatch(.*)*",
-      redirect: { name: "orders" },
+      redirect: () => defaultRoute(useAuthStore().me?.role),
     },
   ],
 });
@@ -56,6 +78,10 @@ router.beforeEach(async (to) => {
       auth.logout();
       return { name: "login" };
     }
+  }
+  const roles = to.meta.roles as string[] | undefined;
+  if (roles && auth.me && !roles.includes(auth.me.role)) {
+    return defaultRoute(auth.me.role);
   }
   return true;
 });
