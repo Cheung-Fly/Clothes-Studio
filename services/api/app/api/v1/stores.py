@@ -13,7 +13,9 @@ from app.core.errors import DomainError, ErrorCode
 from app.domain.identity import Principal
 from app.models.catalog import ServiceItem, SlotCapacity
 from app.models.org import Store, StoreBuilding
+from app.schemas.review import ReviewListResponse
 from app.schemas.store import ServiceOut, SlotOut, StoreDetail, StoreSummary
+from app.services.reviews import ReviewService
 
 router = APIRouter(prefix="/stores", tags=["stores"])
 
@@ -97,6 +99,20 @@ async def get_store(
             for service in services
         ],
     )
+
+
+@router.get("/{store_id}/reviews", response_model=ReviewListResponse)
+async def list_store_reviews(
+    store_id: int,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> ReviewListResponse:
+    store = await session.get(Store, store_id)
+    if store is None or store.campus_id != principal.campus_id:
+        raise DomainError(ErrorCode.NOT_FOUND, "网点不存在")
+    items, average = await ReviewService(session).list_store_reviews(store_id, limit)
+    return ReviewListResponse(items=items, average_rating=average)
 
 
 @router.get("/{store_id}/slots", response_model=list[SlotOut])

@@ -43,6 +43,7 @@ class Order(IdMixin, TimestampMixin, Base):
     remark: Mapped[str | None] = mapped_column(String(255), nullable=True)
     door_photo_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     door_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=0)
 
 

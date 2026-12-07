@@ -65,6 +65,7 @@ class OrderOut(BaseModel):
     building_name: str | None = None
     door_photo: bool = False
     door_marked_at: datetime | None = None
+    reviewed: bool = False
 
 
 class OrderListResponse(BaseModel):

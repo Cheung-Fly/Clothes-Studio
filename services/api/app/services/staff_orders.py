@@ -17,6 +17,7 @@ from app.models.identity import StudentProfile
 from app.models.order import Order, OrderStatusLog
 from app.models.org import Building, StoreBuilding
 from app.schemas.staff import PickupBatch, PickupBatchResponse
+from app.services.notifications import notify_order_status
 from app.services.orders import to_out
 
 _ACTIVE_PICKUP_STATUSES = (
@@ -77,6 +78,7 @@ class StaffOrderService:
                 remark=remark,
             )
         )
+        notify_order_status(self._session, order, target.value)
         await self._session.commit()
         order.status = target.value
         return order

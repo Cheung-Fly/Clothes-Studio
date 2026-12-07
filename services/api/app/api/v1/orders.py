@@ -20,8 +20,10 @@ from app.schemas.order import (
     QuoteRequest,
     QuoteResponse,
 )
+from app.schemas.review import ReviewCreate, ReviewOut
 from app.services.door_photo import resolve_photo_path, save_door_photo
 from app.services.orders import OrderService, to_out
+from app.services.reviews import ReviewService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -121,3 +123,13 @@ async def get_door_photo(
     path = resolve_photo_path(settings, order.door_photo_path)
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return FileResponse(path, media_type=media_type)
+
+
+@router.post("/{order_no}/review", response_model=ReviewOut, status_code=status.HTTP_201_CREATED)
+async def create_review(
+    order_no: str,
+    payload: ReviewCreate,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> ReviewOut:
+    return await ReviewService(session).create(principal, order_no, payload)

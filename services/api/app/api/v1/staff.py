@@ -13,8 +13,10 @@ from app.core.deps import get_app_settings
 from app.domain.identity import Principal, Role
 from app.domain.order.status import OrderAction, OrderStatus
 from app.schemas.order import OrderListResponse, OrderOut
+from app.schemas.review import ReviewListResponse
 from app.schemas.staff import PickupBatchResponse, ReasonRequest
 from app.services.orders import to_out
+from app.services.reviews import ReviewService
 from app.services.staff_orders import StaffOrderService
 
 router = APIRouter(
@@ -51,6 +53,16 @@ async def pickup_batches(
     slot_date: Annotated[date | None, Query(alias="date")] = None,
 ) -> PickupBatchResponse:
     return await _service(session, settings).pickup_batches(principal, slot_date)
+
+
+@router.get("/reviews", response_model=ReviewListResponse)
+async def list_store_reviews(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    rating_max: Annotated[int, Query(ge=1, le=5)] = 5,
+) -> ReviewListResponse:
+    items = await ReviewService(session).list_staff_reviews(principal, rating_max)
+    return ReviewListResponse(items=items)
 
 
 async def _run(

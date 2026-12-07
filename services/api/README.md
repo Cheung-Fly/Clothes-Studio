@@ -62,6 +62,11 @@ $env:PYTHONPATH = "."
 | GET | `/api/v1/orders/{order_no}` | 订单详情 |
 | POST | `/api/v1/orders/{order_no}/cancel` | 取消并释放容量 |
 | POST | `/api/v1/orders/{order_no}/pay` | Mock 支付 |
+| POST | `/api/v1/orders/{order_no}/door-photo` | 上传门口照片 |
+| GET | `/api/v1/orders/{order_no}/door-photo` | 读取门口照片（鉴权） |
+| POST | `/api/v1/orders/{order_no}/review` | 订单评价（完成且一次） |
+| GET | `/api/v1/notifications` | 站内信列表 + 未读数 |
+| POST | `/api/v1/notifications/read-all` | 全部已读 |
 
 ## 员工端接口（仅 STAFF）
 
@@ -69,7 +74,8 @@ $env:PYTHONPATH = "."
 | --- | --- | --- |
 | GET | `/api/v1/staff/orders` | 本店订单 |
 | GET | `/api/v1/staff/pickup-batches?date=` | 取件批次 |
-| POST | `/api/v1/staff/orders/{order_no}/{action}` | accept / reject / pickup / picked / ready / deliver / complete / exception |
+| GET | `/api/v1/staff/reviews?rating_max=` | 本店评价（差评筛选） |
+| POST | `/api/v1/staff/orders/{order_no}/{action}` | accept / reject / pickup / picked / receive / ready / deliver / complete / exception |
 
 ## 管理端接口（仅 ADMIN）
 

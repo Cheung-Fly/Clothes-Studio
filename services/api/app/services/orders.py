@@ -33,6 +33,7 @@ from app.schemas.order import (
     QuoteRequest,
     QuoteResponse,
 )
+from app.services.notifications import notify_order_status, notify_staff_new_order
 from app.services.quote import QUOTE_TTL_SECONDS, sign_quote, verify_quote
 
 
@@ -57,6 +58,7 @@ def to_out(order: Order) -> OrderOut:
         created_at=order.created_at,
         door_photo=order.door_photo_path is not None,
         door_marked_at=order.door_marked_at,
+        reviewed=order.reviewed_at is not None,
     )
 
 
@@ -245,6 +247,7 @@ class OrderService:
                 remark="用户取消",
             )
         )
+        notify_order_status(self._session, order, target.value)
         await self._session.commit()
         order.status = target.value
         return order
@@ -275,6 +278,8 @@ class OrderService:
                 remark="Mock 支付",
             )
         )
+        notify_order_status(self._session, order, target.value)
+        await notify_staff_new_order(self._session, order)
         await self._session.commit()
         order.status = target.value
         order.pay_status = "PAID"
