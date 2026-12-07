@@ -1,0 +1,13 @@
+{
+  "name": "clothes-studio",
+  "private": true,
+  "version": "0.5.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:student": "npm run dev -w @clothes/student",
+    "build:student": "npm run build -w @clothes/student",
+    "typecheck:student": "npm run typecheck -w @clothes/student"
+  }
+}

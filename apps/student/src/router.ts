@@ -1,0 +1,57 @@
+import { createRouter, createWebHistory } from "vue-router";
+
+import { useAuthStore } from "@/stores/auth";
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: "/login",
+      name: "login",
+      component: () => import("@/pages/LoginPage.vue"),
+      meta: { public: true },
+    },
+    {
+      path: "/",
+      name: "stores",
+      component: () => import("@/pages/StoresPage.vue"),
+    },
+    {
+      path: "/stores/:id",
+      name: "store-detail",
+      component: () => import("@/pages/StoreDetailPage.vue"),
+    },
+    {
+      path: "/orders",
+      name: "orders",
+      component: () => import("@/pages/OrdersPage.vue"),
+    },
+    {
+      path: "/orders/:orderNo",
+      name: "order-detail",
+      component: () => import("@/pages/OrderDetailPage.vue"),
+    },
+  ],
+  scrollBehavior() {
+    return { top: 0 };
+  },
+});
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore();
+  if (to.meta.public) {
+    return true;
+  }
+  if (!auth.token) {
+    return { name: "login", query: { redirect: to.fullPath } };
+  }
+  if (!auth.me) {
+    try {
+      await auth.loadMe();
+    } catch {
+      auth.logout();
+      return { name: "login" };
+    }
+  }
+  return true;
+});

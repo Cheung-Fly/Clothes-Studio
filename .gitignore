@@ -25,6 +25,15 @@ dist/
 .uv-cache/
 pytest-cache-files-*
 .docker/
+.npm-cache/
+.pnpm-store/
+.pnpm-state/
+.pnpm-home/
+.localappdata/
+.appdata/
+.cache/
+.state/
+.data/
 
 # ---- Env & secrets ----
 .env
