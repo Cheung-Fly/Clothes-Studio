@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "campus-laundry-api"
-    version: str = "0.7.0"
+    version: str = "1.0.0"
     env: Environment = "local"
     debug: bool = False
     api_prefix: str = "/api/v1"
@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     log_level: str = "INFO"
     json_logs: bool = False
+
+    otel_enabled: bool = False
+    otel_service_name: str = "campus-laundry-api"
+    otel_endpoint: str = "http://localhost:4318"
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:

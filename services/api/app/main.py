@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -14,6 +15,8 @@ from app.core.config import Settings, get_settings
 from app.core.db import create_engine, create_session_factory
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
+from app.core.metrics import observe_request
+from app.core.telemetry import setup_telemetry
 
 logger = structlog.get_logger(__name__)
 
@@ -70,14 +73,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             method=request.method,
             path=request.url.path,
         )
+        started = time.perf_counter()
+        status_code = 500
         try:
             response = await call_next(request)
+            status_code = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            return response
         finally:
+            route = request.scope.get("route")
+            template = getattr(route, "path", None) or "unmatched"
+            observe_request(
+                request.method,
+                template,
+                status_code,
+                time.perf_counter() - started,
+            )
             structlog.contextvars.clear_contextvars()
-        response.headers["X-Request-ID"] = request_id
-        return response
 
     install_error_handlers(app)
+    setup_telemetry(app, settings)
     app.include_router(health_router)
     app.include_router(api_router, prefix=settings.api_prefix)
     return app

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "campus-laundry-api"
-version = "0.7.0"
+version = "1.0.0"
 description = "Campus laundry service — FastAPI backend"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -21,6 +21,7 @@ dependencies = [
   "pyjwt[crypto]>=2.10",
   "pwdlib[argon2]>=0.2",
   "structlog>=24.4",
+  "prometheus-client>=0.21",
   "python-multipart>=0.0.12",
 ]
 
@@ -34,6 +35,15 @@ dev = [
   "coverage[toml]>=7.6",
   "ruff>=0.8",
   "mypy>=1.13",
+]
+
+otel = [
+  "opentelemetry-api>=1.27",
+  "opentelemetry-sdk>=1.27",
+  "opentelemetry-exporter-otlp-proto-http>=1.27",
+  "opentelemetry-instrumentation-fastapi>=0.48b0",
+  "opentelemetry-instrumentation-sqlalchemy>=0.48b0",
+  "opentelemetry-instrumentation-httpx>=0.48b0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -62,6 +72,10 @@ exclude = "^alembic/"
 [[tool.mypy.overrides]]
 module = ["tests.*"]
 disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = ["opentelemetry.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

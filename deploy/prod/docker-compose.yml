@@ -1,0 +1,86 @@
+name: campus-laundry-prod
+
+# 生产编排：API + Web(双端静态资源) + PostgreSQL + Redis
+# 使用前：cp deploy/prod/.env.example deploy/prod/.env 并填写强密码
+# 启动：docker compose -f deploy/prod/docker-compose.yml --env-file deploy/prod/.env up -d --build
+
+services:
+  api:
+    build:
+      context: ../../services/api
+    env_file:
+      - .env
+    environment:
+      APP_ENV: prod
+      APP_JSON_LOGS: "true"
+      APP_DEBUG: "false"
+      APP_DATABASE_URL: postgresql+asyncpg://laundry:${POSTGRES_PASSWORD}@postgres:5432/laundry
+      APP_REDIS_URL: redis://redis:6379/0
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "2"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/web/Dockerfile
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: laundry
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: laundry
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laundry -d laundry"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
