@@ -3,6 +3,9 @@
 .SYNOPSIS
   创建发布 tag：校验版本号、发布说明、CHANGELOG 与工作区状态，然后打 annotated tag。
 
+.NOTES
+  刻意不捕获任何原生命令的输出（只在沙箱/CI 中通过退出码判断），避免管道限制。
+
 .EXAMPLE
   ./scripts/release.ps1 -Version v0.2.0
 #>
@@ -22,7 +25,8 @@ if ($Version -notmatch '^v\d+\.\d+\.\d+(-rc\.\d+)?$') {
 
 $plain = $Version.TrimStart('v')
 
-if (git tag -l $Version) {
+git rev-parse --verify --quiet "refs/tags/$Version"
+if ($LASTEXITCODE -eq 0) {
     throw "tag $Version 已存在"
 }
 
@@ -41,16 +45,25 @@ if (-not $changelog.Contains("## [$plain]")) {
     throw "CHANGELOG.md 缺少 ## [$plain] 段落"
 }
 
-$status = git status --porcelain
-if ($status) {
-    throw "工作区不干净，请先提交变更`n$status"
+git diff --quiet
+if ($LASTEXITCODE -ne 0) {
+    throw "工作区存在未提交的修改，请先提交"
+}
+
+git diff --cached --quiet
+if ($LASTEXITCODE -ne 0) {
+    throw "存在已暂存但未提交的变更，请先提交"
 }
 
 git tag -a $Version -m "release: $Version"
+if ($LASTEXITCODE -ne 0) {
+    throw "创建 tag 失败"
+}
+
 Write-Host "✔ 已创建 annotated tag $Version"
 Write-Host ""
 Write-Host "下一步："
 Write-Host "  git push origin main"
 Write-Host "  git push origin $Version"
 Write-Host ""
-Write-Host "推送 tag 后，GitHub Actions 会自动校验并创建 Release。"
+Write-Host "推送 tag 后，GitHub Actions 会自动校验版本并创建 Release。"
