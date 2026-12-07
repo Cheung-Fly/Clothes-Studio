@@ -40,5 +40,5 @@
 - 无数据库、无鉴权接口、无前端：`/readyz` 尚未检查依赖。
 - `repositories/`、`models/`、`services/` 为空目录，v0.2.0 填充。
 
-[Unreleased]: https://github.com/OWNER/campus-laundry/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/OWNER/campus-laundry/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Cheung-Fly/Clothes-Studio/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Cheung-Fly/Clothes-Studio/releases/tag/v0.1.0
