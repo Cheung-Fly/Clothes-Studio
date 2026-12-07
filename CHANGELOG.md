@@ -1,44 +1,34 @@
-# Changelog
-
-本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与
-[语义化版本](https://semver.org/lang/zh-CN/)。
-
 ## [Unreleased]
 
 ### Added
 
-- 数据库模型与 Alembic 迁移（v0.2.0）
-- 账号体系、JWT 鉴权、RBAC（v0.2.0）
+- 网点 / 服务 / 时段配置接口（v0.3.0）
+- 报价与下单、防超卖落库（v0.3.0）
 
-## [0.1.0] - 2026-12-07
+## [0.2.0] - 2026-12-07
 
-首个可运行版本：工程骨架 + 领域核心。不含数据库与业务接口。
+数据库与身份层：系统从"可运行的骨架"变成"可登录、有数据"的服务。
 
 ### Added
 
-- **工程骨架**：monorepo 目录、`.gitignore`、`.editorconfig`、Makefile、`pyproject.toml`（hatchling）。
-- **FastAPI 应用**：应用工厂、请求上下文中间件（`X-Request-ID` 贯穿日志与响应）、CORS、生命周期日志。
-- **配置**：`pydantic-settings` 十二要素配置，生产环境强校验（debug 关闭、JWT 密钥强度）。
-- **结构化日志**：structlog，本地彩色文本 / 生产 JSON，支持 `trace_id` 上下文。
-- **统一错误模型**：`ErrorCode` 数字码 + RFC 7807 风格响应体，含 `trace_id`。
-- **安全原语**：Argon2id 密码哈希、JWT 签发与校验（access / refresh 区分）。
-- **领域核心**：
-  - 订单状态机（12 状态、14 条迁移、角色权限、可达性测试）。
-  - 计价引擎（按件 / 按桶 / 按袋、4 种取送方式、配送费、满额免配送、优惠校验）。
-  - 时段容量模型（预占 / 释放 / 不变量校验、防超卖）。
-- **测试**：24 个单元与集成用例，覆盖状态机全路径、计价组合、容量边界。
-- **CI**：Ruff + mypy strict + pytest + 覆盖率门禁 + 镜像构建。
-- **发布**：`v*` tag 自动校验版本号并创建 GitHub Release。
+- **数据库层**：13 张表（users / student_profiles / staff_profiles / refresh_tokens / campuses / buildings / stores / store_buildings / service_items / time_slots / slot_capacities / orders / order_items / order_status_logs），统一 `BigInteger` 主键、时间戳与乐观锁字段。
+- **Alembic 迁移**：`0001_initial`，由模型元数据编译 PostgreSQL DDL 生成，支持 `upgrade head` 与 `downgrade base`。
+- **账号体系**：学号 / 手机号 / 员工账号登录，Argon2id 密码哈希；手机号 AES-256-GCM 加密存储 + HMAC 查询哈希。
+- **JWT 鉴权接口**：`POST /auth/login`、`POST /auth/refresh`、`POST /auth/logout`、`GET /auth/me`；access 15 分钟、refresh 7 天。
+- **会话安全**：refresh token 白名单落库、轮换与**重用检测**（旧 token 被复用会吊销该用户全部会话）。
+- **RBAC**：`Principal` 身份对象 + `require_roles()` 依赖；员工身份自动携带 `store_id` 数据域。
+- **种子脚本**：`scripts/seed_dev.py`，幂等创建校区、网点、学生 / 员工 / 管理员演示账号。
+- **测试**：59 个用例，覆盖率 88.79%；覆盖登录、刷新轮换、重用检测、登出、禁用账号、手机号掩码、PII 加解密。
 
-### Documentation
+### Changed
 
-- ADR-0001 模块化单体、ADR-0002 领域核心设计。
-- 发布说明模板与 v0.1.0 说明。
+- `/readyz` 增加数据库连通性检查，数据库不可用时返回 503。
+- `ActorRole` 收敛到 `app.domain.identity.Role`，订单状态机复用同一角色定义。
+- 配置新增 `APP_PII_KEY`，生产环境强制 ≥32 字符且不得使用开发默认值。
 
-### Known Limitations
+### Security
 
-- 无数据库、无鉴权接口、无前端：`/readyz` 尚未检查依赖。
-- `repositories/`、`models/`、`services/` 为空目录，v0.2.0 填充。
+- 手机号不再明文落库；响应中仅返回掩码（`138****1234`）。
+- 刷新令牌可撤销，登出后立即失效。
 
-[Unreleased]: https://github.com/Cheung-Fly/Clothes-Studio/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Cheung-Fly/Clothes-Studio/releases/tag/v0.1.0
+## [0.1.0] - 2026-12-07

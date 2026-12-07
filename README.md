@@ -3,7 +3,7 @@
 面向高校的「线上下单 + 定时段上门取送 + 网点集中洗涤」平台。学生在线选网点、选时段下单，网点员工按取件清单上门取衣、洗涤、送回。
 
 > 企业级生产项目：FastAPI + PostgreSQL + Redis + RabbitMQ 后端，Vue 3 双端（学生 H5 / 管理后台）。
-> 当前阶段：**v0.1.0 工程骨架与领域核心**，详见 [路线图](#路线图)。
+> 当前阶段：**v0.2.0 数据库与身份层**（数据库、迁移、JWT 鉴权、RBAC），详见 [路线图](#路线图)。
 
 ## 技术栈
 
@@ -39,10 +39,12 @@
 cd services/api
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe scripts\seed_dev.py
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-打开 <http://127.0.0.1:8000/docs> 查看接口文档。
+打开 <http://127.0.0.1:8000/docs> 查看接口文档。演示账号 `20230001` / `staff01` / `admin`，密码 `Passw0rd!`。
 
 ```powershell
 # 质量门禁（与 CI 一致）
@@ -78,8 +80,8 @@ docker compose -f deploy/compose/docker-compose.yml up --build
 
 | 版本 | 内容 | 状态 |
 | --- | --- | --- |
-| v0.1.0 | 工程骨架、领域核心（状态机 / 计价 / 容量）、CI、发布流水线 | ✅ 当前 |
-| v0.2.0 | 数据库模型与迁移、账号体系、JWT 鉴权、RBAC | 计划中 |
+| v0.1.0 | 工程骨架、领域核心（状态机 / 计价 / 容量）、CI、发布流水线 | ✅ 已发布 |
+| v0.2.0 | 数据库模型与迁移、账号体系、JWT 鉴权、RBAC、PII 加密 | ✅ 当前 |
 | v0.3.0 | 网点 / 服务 / 时段配置、报价与下单、Mock 支付 | 计划中 |
 | v0.4.0 | 学生端 H5、管理后台、取件批次 | 计划中 |
 | v1.0.0 | 企业基线：多实例部署、可观测、对账、容灾演练 | 计划中 |
