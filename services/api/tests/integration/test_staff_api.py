@@ -158,15 +158,64 @@ async def test_exception_and_resume_flow(client: AsyncClient, seed: dict[str, in
     assert exception.json()["status"] == "EXCEPTION"
 
 
-async def test_self_pickup_completes_from_ready(client: AsyncClient, seed: dict[str, int]) -> None:
+async def test_self_service_completes_without_pickup_actions(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
     student = await _auth(client, "20230001")
     staff = await _auth(client, "staff01")
     order_no = await _create_paid_order(client, student, seed, mode="SELF")
 
-    for action in ("accept", "pickup", "picked", "ready", "complete"):
+    # 自送订单没有上门取件，直接到店收衣
+    pickup = await _staff_action(client, staff, order_no, "pickup")
+    assert pickup.status_code == 409
+
+    for action in ("accept", "receive", "ready", "complete"):
         response = await _staff_action(client, staff, order_no, action)
         assert response.status_code == 200, response.text
     assert response.json()["status"] == "COMPLETED"
+
+
+async def test_self_drop_with_door_delivery_flow(client: AsyncClient, seed: dict[str, int]) -> None:
+    student = await _auth(client, "20230001")
+    staff = await _auth(client, "staff01")
+    order_no = await _create_paid_order(client, student, seed, mode="DOOR_RETURN")
+
+    pickup = await _staff_action(client, staff, order_no, "pickup")
+    assert pickup.status_code == 409
+
+    for action, expected in (
+        ("accept", "ACCEPTED"),
+        ("receive", "PICKED"),
+        ("ready", "READY"),
+        ("deliver", "DELIVERING"),
+        ("complete", "COMPLETED"),
+    ):
+        response = await _staff_action(client, staff, order_no, action)
+        assert response.status_code == 200, response.text
+        assert response.json()["status"] == expected
+
+
+async def test_door_pickup_order_rejects_dropoff_action(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    student = await _auth(client, "20230001")
+    staff = await _auth(client, "staff01")
+    order_no = await _create_paid_order(client, student, seed, mode="DOOR_BOTH")
+
+    await _staff_action(client, staff, order_no, "accept")
+    response = await _staff_action(client, staff, order_no, "receive")
+    assert response.status_code == 409
+
+
+async def test_door_order_cannot_skip_delivery(client: AsyncClient, seed: dict[str, int]) -> None:
+    student = await _auth(client, "20230001")
+    staff = await _auth(client, "staff01")
+    order_no = await _create_paid_order(client, student, seed, mode="DOOR_BOTH")
+
+    for action in ("accept", "pickup", "picked", "ready"):
+        await _staff_action(client, staff, order_no, action)
+    response = await _staff_action(client, staff, order_no, "complete")
+    assert response.status_code == 409
 
 
 async def test_invalid_transition_returns_conflict(

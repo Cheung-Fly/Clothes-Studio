@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import mimetypes
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, File, Header, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_principal
 from app.core.config import Settings
 from app.core.db import get_session
 from app.core.deps import get_app_settings
+from app.core.errors import DomainError, ErrorCode
 from app.domain.identity import Principal
 from app.schemas.order import (
     OrderCreateRequest,
@@ -17,6 +20,7 @@ from app.schemas.order import (
     QuoteRequest,
     QuoteResponse,
 )
+from app.services.door_photo import resolve_photo_path, save_door_photo
 from app.services.orders import OrderService, to_out
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -87,3 +91,33 @@ async def pay_order(
 ) -> OrderOut:
     order = await OrderService(session, settings).pay_mock(principal, order_no)
     return to_out(order)
+
+
+@router.post("/{order_no}/door-photo", response_model=OrderOut)
+async def upload_door_photo(
+    order_no: str,
+    file: Annotated[UploadFile, File()],
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> OrderOut:
+    service = OrderService(session, settings)
+    order = await service.ensure_door_markable(principal, order_no)
+    relative = await save_door_photo(settings, order.order_no, file)
+    order = await service.set_door_photo(principal, order_no, relative)
+    return to_out(order)
+
+
+@router.get("/{order_no}/door-photo")
+async def get_door_photo(
+    order_no: str,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> FileResponse:
+    order = await OrderService(session, settings).get(principal, order_no)
+    if not order.door_photo_path:
+        raise DomainError(ErrorCode.NOT_FOUND, "该订单还没有门口照片")
+    path = resolve_photo_path(settings, order.door_photo_path)
+    media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    return FileResponse(path, media_type=media_type)

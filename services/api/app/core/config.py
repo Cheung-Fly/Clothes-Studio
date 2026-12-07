@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     otel_service_name: str = "campus-laundry-api"
     otel_endpoint: str = "http://localhost:4318"
 
+    media_root: str = "media"
+    max_upload_bytes: int = 5 * 1024 * 1024
+
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
         if self.env == "prod":

@@ -41,6 +41,8 @@ class Order(IdMixin, TimestampMixin, Base):
     total_cents: Mapped[int] = mapped_column(Integer)
     pay_status: Mapped[str] = mapped_column(String(16), default="UNPAID")
     remark: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    door_photo_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    door_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=0)
 
 

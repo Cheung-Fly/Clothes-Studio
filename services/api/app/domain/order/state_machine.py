@@ -57,6 +57,12 @@ TRANSITIONS: tuple[Transition, ...] = (
         frozenset({_R.STAFF, _R.ADMIN}),
     ),
     Transition(
+        _A.RECEIVE_DROPOFF,
+        frozenset({_S.ACCEPTED}),
+        _S.PICKED,
+        frozenset({_R.STAFF, _R.ADMIN}),
+    ),
+    Transition(
         _A.REPORT_EXCEPTION,
         frozenset({_S.PICKING, _S.DELIVERING}),
         _S.EXCEPTION,

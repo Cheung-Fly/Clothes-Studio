@@ -106,6 +106,17 @@ async def confirm_pickup(
     return await _run(session, settings, principal, order_no, OrderAction.CONFIRM_PICKUP)
 
 
+@router.post("/orders/{order_no}/receive", response_model=OrderOut)
+async def receive_dropoff(
+    order_no: str,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> OrderOut:
+    """自送订单：学生在营业时间内把衣物送到网点，店员确认收衣。"""
+    return await _run(session, settings, principal, order_no, OrderAction.RECEIVE_DROPOFF)
+
+
 @router.post("/orders/{order_no}/ready", response_model=OrderOut)
 async def mark_ready(
     order_no: str,

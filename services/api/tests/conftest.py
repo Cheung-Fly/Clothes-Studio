@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, time
 
@@ -27,7 +28,13 @@ TEST_SETTINGS = Settings(
     env="test",
     jwt_secret="test-secret-" + "a" * 32,
     pii_key="test-pii-key-" + "b" * 32,
+    media_root=".test-media",
 )
+
+
+def pytest_sessionfinish(session: object, exitstatus: int) -> None:
+    shutil.rmtree(TEST_SETTINGS.media_root, ignore_errors=True)
+
 
 STUDENT_PASSWORD = "Passw0rd!"
 STUDENT_PHONE = "13800001234"

@@ -27,6 +27,7 @@ pytest-cache-files-*
 .docker/
 .npm-cache/
 .pnpm-store/
+.test-media/
 .pnpm-state/
 .pnpm-home/
 .localappdata/

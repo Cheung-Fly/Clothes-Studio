@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import DomainError, ErrorCode
+from app.domain.fulfillment import needs_delivery, needs_pickup
 from app.domain.identity import Principal, Role
 from app.domain.order.state_machine import state_machine
 from app.domain.order.status import OrderAction, OrderStatus
+from app.domain.pricing.engine import DeliveryMode
 from app.models.catalog import SlotCapacity
 from app.models.identity import StudentProfile
 from app.models.order import Order, OrderStatusLog
@@ -56,6 +58,7 @@ class StaffOrderService:
         remark: str | None = None,
     ) -> Order:
         order = await self._get_order(principal, order_no, for_update=True)
+        self._assert_action_allowed(order, action)
         target = state_machine.transition(OrderStatus(order.status), action, principal.role)
         result = await self._session.execute(
             update(Order)
@@ -146,6 +149,24 @@ class StaffOrderService:
         )
 
     # ---------- internals ----------
+
+    def _assert_action_allowed(self, order: Order, action: OrderAction) -> None:
+        """取送方式决定哪些动作有意义：自送不需要上门取件，自取不需要送回。"""
+        mode = DeliveryMode(order.delivery_mode)
+        if action in (OrderAction.START_PICKUP, OrderAction.CONFIRM_PICKUP) and not needs_pickup(
+            mode
+        ):
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该订单为自送，无需上门取件")
+        if action is OrderAction.RECEIVE_DROPOFF and needs_pickup(mode):
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该订单需要上门取件，请使用取件流程")
+        if action is OrderAction.START_DELIVERY and not needs_delivery(mode):
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该订单为自取，无需送回")
+        if (
+            action is OrderAction.COMPLETE
+            and OrderStatus(order.status) is OrderStatus.READY
+            and needs_delivery(mode)
+        ):
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该订单需要送回，请先出发送回")
 
     def _store_scope(self, principal: Principal) -> int:
         if principal.store_id is None:

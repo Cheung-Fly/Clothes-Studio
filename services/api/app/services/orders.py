@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import DomainError, ErrorCode
+from app.domain.fulfillment import needs_pickup
 from app.domain.identity import Principal, Role
 from app.domain.order.state_machine import state_machine
 from app.domain.order.status import OrderAction, OrderStatus
@@ -54,6 +55,8 @@ def to_out(order: Order) -> OrderOut:
         return_slot_id=order.return_slot_id,
         remark=order.remark,
         created_at=order.created_at,
+        door_photo=order.door_photo_path is not None,
+        door_marked_at=order.door_marked_at,
     )
 
 
@@ -192,6 +195,29 @@ class OrderService:
 
     async def get(self, principal: Principal, order_no: str) -> Order:
         return await self._get_order(principal, order_no)
+
+    async def ensure_door_markable(self, principal: Principal, order_no: str) -> Order:
+        order = await self._get_order(principal, order_no)
+        self._assert_door_markable(principal, order)
+        return order
+
+    async def set_door_photo(
+        self, principal: Principal, order_no: str, relative_path: str
+    ) -> Order:
+        order = await self._get_order(principal, order_no, for_update=True)
+        self._assert_door_markable(principal, order)
+        order.door_photo_path = relative_path
+        order.door_marked_at = datetime.now(UTC)
+        await self._session.commit()
+        return order
+
+    def _assert_door_markable(self, principal: Principal, order: Order) -> None:
+        if principal.role is not Role.STUDENT or order.user_id != principal.user_id:
+            raise DomainError(ErrorCode.DATA_SCOPE_DENIED, "仅下单学生可标记放门口")
+        if order.status not in (OrderStatus.PAID.value, OrderStatus.ACCEPTED.value):
+            raise DomainError(ErrorCode.STATE_CONFLICT, "当前状态不可标记放门口")
+        if not needs_pickup(order.delivery_mode):
+            raise DomainError(ErrorCode.INVALID_PARAM, "自送订单无需门口拍照")
 
     # ---------- transitions ----------
 

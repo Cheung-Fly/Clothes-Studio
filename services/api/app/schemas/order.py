@@ -63,6 +63,8 @@ class OrderOut(BaseModel):
     remark: str | None
     created_at: datetime
     building_name: str | None = None
+    door_photo: bool = False
+    door_marked_at: datetime | None = None
 
 
 class OrderListResponse(BaseModel):

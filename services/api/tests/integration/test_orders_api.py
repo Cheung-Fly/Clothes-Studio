@@ -248,3 +248,87 @@ async def test_cancel_after_payment_enters_refunding(
     cancelled = await client.post(f"{ORDERS_URL}/{order_no}/cancel", headers=headers)
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "REFUNDING"
+
+
+async def _paid_door_order(
+    client: AsyncClient, headers: dict[str, str], seed: dict[str, int]
+) -> str:
+    quote = (await _quote(client, headers, seed)).json()
+    created = await _create(
+        client, headers, seed, quote["quote_token"], slot_id=seed["pickup_slot_id"]
+    )
+    order_no = created.json()["order_no"]
+    await client.post(f"{ORDERS_URL}/{order_no}/pay", headers=headers)
+    return order_no
+
+
+async def test_door_photo_upload_and_access(client: AsyncClient, seed: dict[str, int]) -> None:
+    student = await _auth(client, "20230001")
+    other = await _auth(client, "20230002")
+    staff = await _auth(client, "staff01")
+    order_no = await _paid_door_order(client, student, seed)
+
+    image = ("door.jpg", b"\xff\xd8\xff\xe0" + b"0" * 64, "image/jpeg")
+    upload = await client.post(
+        f"{ORDERS_URL}/{order_no}/door-photo",
+        files={"file": image},
+        headers=student,
+    )
+    assert upload.status_code == 200, upload.text
+    body = upload.json()
+    assert body["door_photo"] is True
+    assert body["door_marked_at"] is not None
+
+    owner_photo = await client.get(f"{ORDERS_URL}/{order_no}/door-photo", headers=student)
+    assert owner_photo.status_code == 200
+    assert owner_photo.headers["content-type"].startswith("image/")
+
+    staff_photo = await client.get(f"{ORDERS_URL}/{order_no}/door-photo", headers=staff)
+    assert staff_photo.status_code == 200
+
+    forbidden = await client.get(f"{ORDERS_URL}/{order_no}/door-photo", headers=other)
+    assert forbidden.status_code == 403
+
+
+async def test_door_photo_rejected_for_self_drop(client: AsyncClient, seed: dict[str, int]) -> None:
+    headers = await _auth(client)
+    quote = (await _quote(client, headers, seed, quantity=1, mode="SELF")).json()
+    created = await client.post(
+        ORDERS_URL,
+        json={
+            "store_id": seed["store_id"],
+            "delivery_mode": "SELF",
+            "items": [{"service_id": seed["tshirt_id"], "quantity": 1}],
+            "quote_token": quote["quote_token"],
+        },
+        headers=headers,
+    )
+    order_no = created.json()["order_no"]
+    await client.post(f"{ORDERS_URL}/{order_no}/pay", headers=headers)
+
+    image = ("door.jpg", b"\xff\xd8\xff\xe0" + b"0" * 64, "image/jpeg")
+    response = await client.post(
+        f"{ORDERS_URL}/{order_no}/door-photo",
+        files={"file": image},
+        headers=headers,
+    )
+    assert response.status_code == 400
+
+
+async def test_door_photo_rejected_before_payment(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    headers = await _auth(client)
+    quote = (await _quote(client, headers, seed)).json()
+    created = await _create(
+        client, headers, seed, quote["quote_token"], slot_id=seed["pickup_slot_id"]
+    )
+    order_no = created.json()["order_no"]
+
+    image = ("door.jpg", b"\xff\xd8\xff\xe0" + b"0" * 64, "image/jpeg")
+    response = await client.post(
+        f"{ORDERS_URL}/{order_no}/door-photo",
+        files={"file": image},
+        headers=headers,
+    )
+    assert response.status_code == 409
