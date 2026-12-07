@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.health import router as health_router
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
+from app.core.db import create_engine, create_session_factory
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 
@@ -24,7 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(level=settings.log_level, json_logs=settings.json_logs)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         logger.info(
             "app.startup",
             app=settings.app_name,
@@ -32,6 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             env=settings.env,
         )
         yield
+        engine = application.state.engine
+        await engine.dispose()
         logger.info("app.shutdown")
 
     is_prod = settings.env == "prod"
@@ -45,6 +48,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if is_prod else "/openapi.json",
     )
     app.state.settings = settings
+    app.state.engine = create_engine(settings)
+    app.state.session_factory = create_session_factory(app.state.engine)
 
     app.add_middleware(
         CORSMiddleware,

@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from app.domain.identity import Role
+
+ActorRole = Role
+
 
 class OrderStatus(StrEnum):
     CREATED = "CREATED"
@@ -36,9 +40,3 @@ class OrderAction(StrEnum):
     START_DELIVERY = "START_DELIVERY"
     COMPLETE = "COMPLETE"
     REFUND_DONE = "REFUND_DONE"
-
-
-class ActorRole(StrEnum):
-    STUDENT = "STUDENT"
-    STAFF = "STAFF"
-    ADMIN = "ADMIN"

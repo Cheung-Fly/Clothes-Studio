@@ -40,7 +40,9 @@ def test_staff_token_keeps_store_scope() -> None:
 
 
 def test_refresh_token_not_accepted_as_access() -> None:
-    token = create_refresh_token("42", role="STUDENT", store_id=None, settings=settings)
+    token = create_refresh_token(
+        "42", role="STUDENT", store_id=None, jti="jti-1", settings=settings
+    )
     with pytest.raises(DomainError) as exc:
         decode_token(token, settings=settings)
     assert exc.value.code is ErrorCode.UNAUTHORIZED

@@ -1,6 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import get_session
 
 router = APIRouter(tags=["ops"])
 
@@ -12,6 +20,12 @@ async def liveness() -> dict[str, str]:
 
 
 @router.get("/readyz", include_in_schema=False)
-async def readiness() -> dict[str, str]:
-    """就绪探针：依赖检查（数据库 / 缓存）在接入基础设施后补充。"""
-    return {"status": "ready"}
+async def readiness(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> JSONResponse:
+    """就绪探针：数据库不可用时返回 503，让负载均衡摘除实例。"""
+    try:
+        await session.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return JSONResponse(content={"status": "ready"})

@@ -28,6 +28,7 @@ def _encode(
     token_type: str,
     expires: timedelta,
     settings: Settings,
+    jti: str | None = None,
 ) -> str:
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
@@ -40,6 +41,8 @@ def _encode(
     }
     if store_id is not None:
         payload["store_id"] = store_id
+    if jti is not None:
+        payload["jti"] = jti
     encoded: str = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     return encoded
 
@@ -58,7 +61,7 @@ def create_access_token(
 
 
 def create_refresh_token(
-    subject: str, *, role: str, store_id: int | None, settings: Settings
+    subject: str, *, role: str, store_id: int | None, jti: str, settings: Settings
 ) -> str:
     return _encode(
         subject,
@@ -67,6 +70,7 @@ def create_refresh_token(
         token_type="refresh",
         expires=timedelta(days=settings.refresh_token_days),
         settings=settings,
+        jti=jti,
     )
 
 

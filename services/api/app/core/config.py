@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "campus-laundry-api"
-    version: str = "0.1.0"
+    version: str = "0.2.0"
     env: Environment = "local"
     debug: bool = False
     api_prefix: str = "/api/v1"
@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 7
 
+    pii_key: str = "dev-only-pii-key-change-in-production"
+
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     log_level: str = "INFO"
     json_logs: bool = False
@@ -48,6 +50,8 @@ class Settings(BaseSettings):
                 raise ValueError("debug must be disabled in production")
             if "dev-only" in self.jwt_secret or len(self.jwt_secret) < 32:
                 raise ValueError("JWT_SECRET must be a strong secret (>=32 chars) in production")
+            if "dev-only" in self.pii_key or len(self.pii_key) < 32:
+                raise ValueError("PII_KEY must be a strong secret (>=32 chars) in production")
         return self
 
 
