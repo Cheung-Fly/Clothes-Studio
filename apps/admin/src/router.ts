@@ -4,7 +4,7 @@ import { getAccessToken } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 
 export const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: "/login",
@@ -33,6 +33,10 @@ export const router = createRouter({
           meta: { title: "取件批次" },
         },
       ],
+    },
+    {
+      path: "/:pathMatch(.*)*",
+      redirect: { name: "orders" },
     },
   ],
 });
