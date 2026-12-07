@@ -1,0 +1,53 @@
+name: campus-laundry
+
+services:
+  api:
+    build:
+      context: ../../services/api
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_DATABASE_URL: postgresql+asyncpg://laundry:laundry@postgres:5432/laundry
+      APP_REDIS_URL: redis://redis:6379/0
+      APP_JWT_SECRET: dev-only-secret-change-in-production
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: laundry
+      POSTGRES_PASSWORD: laundry
+      POSTGRES_DB: laundry
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laundry -d laundry"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:

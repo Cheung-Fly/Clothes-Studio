@@ -1,0 +1,85 @@
+# 校园洗衣服务系统
+
+面向高校的「线上下单 + 定时段上门取送 + 网点集中洗涤」平台。学生在线选网点、选时段下单，网点员工按取件清单上门取衣、洗涤、送回。
+
+> 企业级生产项目：FastAPI + PostgreSQL + Redis + RabbitMQ 后端，Vue 3 双端（学生 H5 / 管理后台）。
+> 当前阶段：**v0.1.0 工程骨架与领域核心**，详见 [路线图](#路线图)。
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 后端 | Python 3.12+ / FastAPI / Pydantic v2 / SQLAlchemy 2 (async) / Alembic |
+| 数据 | PostgreSQL 16 / Redis 7 / RabbitMQ 3.13 |
+| 前端 | Vue 3 + TypeScript + Vite；学生端 Vant 4，管理端 Element Plus |
+| 工程 | Ruff / mypy strict / pytest / GitHub Actions / Docker / Helm |
+
+## 目录结构
+
+```text
+.
+├─ services/api/            # FastAPI 后端
+│  ├─ app/
+│  │  ├─ api/               # HTTP 边界：路由、鉴权、校验
+│  │  ├─ core/              # 配置、日志、错误、安全
+│  │  ├─ domain/            # 纯业务：状态机、计价、容量（不依赖框架）
+│  │  ├─ models/            # ORM（v0.2.0 接入）
+│  │  ├─ repositories/      # 数据访问（v0.2.0 接入）
+│  │  └─ services/          # 用例编排（v0.2.0 接入）
+│  └─ tests/
+├─ apps/                    # 前端（v0.3.0 接入）
+├─ deploy/compose/          # 本地与单机部署
+├─ docs/                    # PRD、架构、ADR、发布说明
+└─ .github/workflows/       # CI 与自动发布
+```
+
+## 快速开始（后端）
+
+```powershell
+cd services/api
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+打开 <http://127.0.0.1:8000/docs> 查看接口文档。
+
+```powershell
+# 质量门禁（与 CI 一致）
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\mypy.exe app
+.\.venv\Scripts\pytest.exe --cov=app
+```
+
+## Docker
+
+```powershell
+docker compose -f deploy/compose/docker-compose.yml up --build
+```
+
+## 文档
+
+| 文档 | 说明 |
+| --- | --- |
+| [PRD v0.3](docs/prd-campus-laundry-v0.2.md) | 需求、流程、功能清单、决策记录 |
+| [架构 v0.2](docs/architecture-v0.2.md) | 企业级架构、SLO、可靠性、可观测、安全 |
+| [工程化手册](docs/engineering-handbook-v0.1.md) | 分支、CI、DoD、测试、发布、事故响应 |
+| [ADR](docs/adr/) | 架构决策记录 |
+| [发布说明](docs/releases/) | 每个版本的变更与升级指引 |
+
+## 版本与发布
+
+- 语义化版本：`vMAJOR.MINOR.PATCH`，`-rc.N` 为预发布。
+- 开发流程：`feat/*` → PR → squash 合入 `main` → 打 annotated tag → 推送触发自动 Release。
+- 详细步骤见 [CONTRIBUTING.md](CONTRIBUTING.md#发布流程)。
+
+## 路线图
+
+| 版本 | 内容 | 状态 |
+| --- | --- | --- |
+| v0.1.0 | 工程骨架、领域核心（状态机 / 计价 / 容量）、CI、发布流水线 | ✅ 当前 |
+| v0.2.0 | 数据库模型与迁移、账号体系、JWT 鉴权、RBAC | 计划中 |
+| v0.3.0 | 网点 / 服务 / 时段配置、报价与下单、Mock 支付 | 计划中 |
+| v0.4.0 | 学生端 H5、管理后台、取件批次 | 计划中 |
+| v1.0.0 | 企业基线：多实例部署、可观测、对账、容灾演练 | 计划中 |

@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag matches package version
+        run: |
+          set -euo pipefail
+          VERSION="$(grep -m1 '^version = ' services/api/pyproject.toml | cut -d'"' -f2)"
+          if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package version v${VERSION}"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        id: version
+
+      - name: Verify release notes exist
+        run: |
+          set -euo pipefail
+          test -f "docs/releases/${GITHUB_REF_NAME}.md" || {
+            echo "::error::missing release notes: docs/releases/${GITHUB_REF_NAME}.md"
+            exit 1
+          }
+
+      - name: Verify changelog mentions the version
+        run: |
+          set -euo pipefail
+          grep -q "## \[${GITHUB_REF_NAME#v}\]" CHANGELOG.md || {
+            echo "::error::CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}"
+            exit 1
+          }
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: docs/releases/${{ github.ref_name }}.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-rc.') }}
+          generate_release_notes: false
