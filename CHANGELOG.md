@@ -2,8 +2,30 @@
 
 ### Added
 
-- 网点 / 服务 / 时段配置接口（v0.3.0）
-- 报价与下单、防超卖落库（v0.3.0）
+- 员工端接单 / 取件 / 送达接口（v0.4.0）
+- 学生端 H5 与管理后台（v0.4.0）
+
+## [0.3.0] - 2026-12-07
+
+从"能登录"到"能下单"：打通网点浏览、报价、下单、时段预占、取消与 Mock 支付的完整闭环。
+
+### Added
+
+- **网点与商品查询**：`GET /stores`（按宿舍楼排序距离）、`GET /stores/{id}`（含服务项）、`GET /stores/{id}/slots`（按时段返回余量）。
+- **报价**：`POST /orders/quote`，服务端按数据库价格计算小计、配送费与合计，返回 HMAC 签名的 `quote_token`（10 分钟有效），杜绝前端改价。
+- **下单**：`POST /orders`，支持 `Idempotency-Key` 幂等；同一 key 重复提交返回同一订单。
+- **防超卖**：`UPDATE slot_capacities SET used = used + 1 WHERE used < capacity RETURNING id` 原子预占；满则返回 `40901`。
+- **取消**：`POST /orders/{id}/cancel`，状态机迁移并发释放时段容量。
+- **Mock 支付**：`POST /orders/{id}/pay`，`CREATED → PAID`，重复支付返回 `409`。
+- **订单查询**：`GET /orders`（游标分页）、`GET /orders/{id}`，学生只能访问自己的订单，员工只能访问本店订单。
+- **迁移**：`0002_order_idempotency`，为订单增加幂等键与 `(user_id, idempotency_key)` 唯一约束。
+- **种子数据**：新增宿舍楼、服务项与当日时段，开箱即可下单。
+- **测试**：73 个用例，覆盖率 83.00%。
+
+### Changed
+
+- 订单状态迁移通过 `OrderStateMachine` 统一执行，并写 `order_status_logs`。
+- `README` 与接口文档补齐报价 / 下单 / 支付说明。
 
 ## [0.2.0] - 2026-12-07
 
