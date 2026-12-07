@@ -1,6 +1,6 @@
 # Docker 全栈启动与验证指南
 
-> 适用版本：v1.1.0
+> 适用版本：v1.2.0
 > 说明：本文命令在仓库根目录执行；v1.1.0 起 API 镜像已内置 `alembic` 与 `scripts`，无需再 `docker cp`。
 
 ## 0. 前置条件
@@ -57,7 +57,7 @@ Invoke-RestMethod http://localhost/readyz
 docker compose -f deploy/prod/docker-compose.yml --env-file deploy/prod/.env exec api alembic upgrade head
 ```
 
-v1.1.0 会看到 `0001_initial`、`0002_order_idempotency`、`0003_door_photo`。
+v1.2.0 会看到 `0001_initial`、`0002_order_idempotency`、`0003_door_photo`、`0004_notifications_reviews`。
 
 **种子数据**（仅演示环境）：
 
