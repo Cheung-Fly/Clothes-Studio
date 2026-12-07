@@ -89,7 +89,14 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
             pickup_fee_cents=300,
             return_fee_cents=200,
         )
-        session.add(store)
+        store2 = Store(
+            campus_id=campus.id,
+            name="二号洗衣房",
+            address="宿舍区 2 号楼",
+            pickup_fee_cents=300,
+            return_fee_cents=200,
+        )
+        session.add_all([store, store2])
         await session.flush()
 
         session.add(StoreBuilding(store_id=store.id, building_id=building.id, distance_m=120))
@@ -159,6 +166,13 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
             password_hash=hash_password(STUDENT_PASSWORD),
             display_name="李四",
         )
+        staff2 = User(
+            campus_id=campus.id,
+            role="STAFF",
+            login_name="staff02",
+            password_hash=hash_password(STUDENT_PASSWORD),
+            display_name="赵六",
+        )
         admin = User(
             campus_id=campus.id,
             role="ADMIN",
@@ -174,20 +188,23 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
             display_name="停用账号",
             status="DISABLED",
         )
-        session.add_all([student, student2, staff, admin, disabled])
+        session.add_all([student, student2, staff, staff2, admin, disabled])
         await session.flush()
 
         session.add(StudentProfile(user_id=student.id, room="101"))
         session.add(StaffProfile(user_id=staff.id, store_id=store.id))
+        session.add(StaffProfile(user_id=staff2.id, store_id=store2.id))
         await session.commit()
 
         return {
             "campus_id": campus.id,
             "building_id": building.id,
             "store_id": store.id,
+            "store2_id": store2.id,
             "student_id": student.id,
             "student2_id": student2.id,
             "staff_id": staff.id,
+            "staff2_id": staff2.id,
             "admin_id": admin.id,
             "disabled_id": disabled.id,
             "tshirt_id": tshirt.id,

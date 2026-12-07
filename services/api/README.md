@@ -63,6 +63,14 @@ $env:PYTHONPATH = "."
 | POST | `/api/v1/orders/{order_no}/cancel` | 取消并释放容量 |
 | POST | `/api/v1/orders/{order_no}/pay` | Mock 支付 |
 
+## 员工端接口（仅 STAFF）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/staff/orders` | 本店订单 |
+| GET | `/api/v1/staff/pickup-batches?date=` | 取件批次 |
+| POST | `/api/v1/staff/orders/{order_no}/{action}` | accept / reject / pickup / picked / ready / deliver / complete / exception |
+
 ## 分层
 
 ```text

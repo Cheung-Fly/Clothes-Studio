@@ -19,7 +19,7 @@ async def test_meta_returns_version(client: AsyncClient) -> None:
     response = await client.get("/api/v1/meta")
     assert response.status_code == 200
     body = response.json()
-    assert body["version"] == "0.3.0"
+    assert body["version"] == "0.4.0"
     assert body["env"] == "test"
 
 
