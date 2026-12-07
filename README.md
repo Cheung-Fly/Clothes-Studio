@@ -3,7 +3,7 @@
 面向高校的「线上下单 + 定时段上门取送 + 网点集中洗涤」平台。学生在线选网点、选时段下单，网点员工按取件清单上门取衣、洗涤、送回。
 
 > 企业级生产项目：FastAPI + PostgreSQL + Redis + RabbitMQ 后端，Vue 3 双端（学生 H5 / 管理后台）。
-> 当前阶段：**v0.4.0 员工端履约与取件批次**（后端闭环），详见 [路线图](#路线图)。
+> 当前阶段：**v0.5.0 学生端 H5**（移动端下单闭环），详见 [路线图](#路线图)。
 
 ## 技术栈
 
@@ -27,7 +27,8 @@
 │  │  ├─ repositories/      # 数据访问（v0.2.0 接入）
 │  │  └─ services/          # 用例编排（v0.2.0 接入）
 │  └─ tests/
-├─ apps/                    # 前端（v0.3.0 接入）
+├─ apps/
+│  └─ student/              # 学生端 H5（Vue 3 + Vant）
 ├─ deploy/compose/          # 本地与单机部署
 ├─ docs/                    # PRD、架构、ADR、发布说明
 └─ .github/workflows/       # CI 与自动发布
@@ -53,6 +54,16 @@ python -m venv .venv
 .\.venv\Scripts\mypy.exe app
 .\.venv\Scripts\pytest.exe --cov=app
 ```
+
+## 快速开始（前端）
+
+```powershell
+# 仓库根目录，先确保后端已启动
+npm install
+npm run dev:student
+```
+
+访问 <http://localhost:5173>，用 `20230001 / Passw0rd!` 登录。Vite 会把 `/api` 代理到 `127.0.0.1:8000`。
 
 ## Docker
 
@@ -83,6 +94,7 @@ docker compose -f deploy/compose/docker-compose.yml up --build
 | v0.1.0 | 工程骨架、领域核心（状态机 / 计价 / 容量）、CI、发布流水线 | ✅ 已发布 |
 | v0.2.0 | 数据库模型与迁移、账号体系、JWT 鉴权、RBAC、PII 加密 | ✅ 已发布 |
 | v0.3.0 | 网点 / 服务 / 时段查询、报价与下单、Mock 支付、防超卖 | ✅ 已发布 |
-| v0.4.0 | 员工端履约接口、取件批次、门店数据域 | ✅ 当前 |
-| v0.5.0 | 学生端 H5、管理后台、批次路线排序 | 计划中 |
+| v0.4.0 | 员工端履约接口、取件批次、门店数据域 | ✅ 已发布 |
+| v0.5.0 | 学生端 H5（登录 / 网点 / 下单 / 订单 / 支付） | ✅ 当前 |
+| v0.6.0 | 管理后台（员工接单 / 批次 / 状态操作） | 计划中 |
 | v1.0.0 | 企业基线：多实例部署、可观测、对账、容灾演练 | 计划中 |

@@ -2,8 +2,26 @@
 
 ### Added
 
-- 学生端 H5 与管理后台（v0.5.0）
-- 管理后台配置接口（网点 / 服务 / 时段）
+- 管理后台（员工端订单 / 取件批次 / 配置）（v0.6.0）
+- 企业基线：OpenTelemetry、对账、容灾演练（v1.0.0）
+
+## [0.5.0] - 2026-12-07
+
+学生端 H5 上线：从登录到下单、支付、查单的完整移动端流程。
+
+### Added
+
+- **学生端 H5**（`apps/student`）：Vue 3 + TypeScript + Vite + Vant 4 + Pinia + Vue Router。
+- **页面**：登录、附近网点、网点详情（服务 / 取送方式 / 时段）、订单列表、订单详情（支付 / 取消）。
+- **API 客户端**：统一封装鉴权头、错误码与 `Idempotency-Key`，下单使用 `crypto.randomUUID()` 生成幂等键。
+- **鉴权守卫**：未登录跳转登录页并回跳原地址；token 失效自动清理。
+- **工程**：npm workspaces、`npm run dev:student / build:student / typecheck:student`、`vue-tsc` 严格类型检查。
+- **CI**：新增前端任务（`npm ci` → typecheck → build）。
+- **接口冒烟**：真实 HTTP 服务 + SQLite 跑通 登录 → 网点 → 时段 → 报价 → 下单 → 支付 → 查单。
+
+### Changed
+
+- 根目录由 pnpm workspace 调整为 npm workspaces（`package.json` + `package-lock.json`）。
 
 ## [0.4.0] - 2026-12-07
 
