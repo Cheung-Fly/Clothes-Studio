@@ -11,7 +11,8 @@ import type {
 } from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "/api/v1";
-const TOKEN_KEY = "clothes.token";
+const ACCESS_KEY = "clothes.access";
+const REFRESH_KEY = "clothes.refresh";
 
 export class ApiError extends Error {
   constructor(
@@ -24,22 +25,59 @@ export class ApiError extends Error {
   }
 }
 
-let accessToken: string | null = localStorage.getItem(TOKEN_KEY);
+let accessToken: string | null = localStorage.getItem(ACCESS_KEY);
+let refreshToken: string | null = localStorage.getItem(REFRESH_KEY);
 
 export function getToken(): string | null {
   return accessToken;
 }
 
-export function setToken(token: string | null): void {
-  accessToken = token;
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
+export function setTokens(access: string | null, refresh: string | null): void {
+  accessToken = access;
+  refreshToken = refresh;
+  if (access) {
+    localStorage.setItem(ACCESS_KEY, access);
   } else {
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ACCESS_KEY);
+  }
+  if (refresh) {
+    localStorage.setItem(REFRESH_KEY, refresh);
+  } else {
+    localStorage.removeItem(REFRESH_KEY);
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+let refreshPromise: Promise<boolean> | null = null;
+
+async function doRefresh(): Promise<boolean> {
+  if (!refreshToken) {
+    return false;
+  }
+  try {
+    const response = await fetch(`${BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const data = (await response.json()) as TokenResponse;
+    setTokens(data.access_token, data.refresh_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function refreshOnce(): Promise<boolean> {
+  refreshPromise ??= doRefresh().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body) {
@@ -50,6 +88,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   const response = await fetch(`${BASE}${path}`, { ...init, headers });
+
+  if (response.status === 401 && retry && (await refreshOnce())) {
+    return request<T>(path, init, false);
+  }
+
   if (response.status === 204) {
     return undefined as T;
   }

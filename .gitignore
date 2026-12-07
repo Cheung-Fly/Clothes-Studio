@@ -56,3 +56,4 @@ logs/
 *.db
 media/
 backups/
+.tmp/

@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 
-import { api, getToken, setToken } from "@/api/client";
+import { api, getToken, setTokens } from "@/api/client";
 import type { Me } from "@/api/types";
 
 interface AuthState {
@@ -16,7 +16,7 @@ export const useAuthStore = defineStore("auth", {
   actions: {
     async login(account: string, password: string): Promise<void> {
       const tokens = await api.login(account, password);
-      setToken(tokens.access_token);
+      setTokens(tokens.access_token, tokens.refresh_token);
       this.token = tokens.access_token;
       this.me = await api.me();
     },
@@ -24,7 +24,7 @@ export const useAuthStore = defineStore("auth", {
       this.me = await api.me();
     },
     logout(): void {
-      setToken(null);
+      setTokens(null, null);
       this.token = null;
       this.me = null;
     },
