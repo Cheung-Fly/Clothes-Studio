@@ -2,8 +2,28 @@
 
 ### Added
 
-- 管理配置界面（网点 / 服务 / 时段）（v0.8.0）
-- 企业基线：OpenTelemetry、对账任务、容灾演练（v1.0.0）
+- 管理配置界面、批次路线优化（v1.1.0）
+- 通知中心（短信 / 公众号）、评价与售后（v1.2.0）
+
+## [1.0.0] - 2026-12-07
+
+企业基线：可观测、对账、生产部署与运维手册。
+
+### Added
+
+- **Prometheus 指标**：`GET /metrics`，含请求计数、延迟直方图、下单数、时段约满、对账差异。
+- **OpenTelemetry（可选）**：`APP_OTEL_ENABLED=true` 启用 FastAPI / SQLAlchemy / HTTPX 埋点，OTLP HTTP 导出；`.[otel]` 可选依赖，缺包时降级告警。
+- **对账脚本**：`scripts/reconcile.py`，校验容量计数与有效订单数，退出码 0/1 可接 cron 告警。
+- **生产编排**：`deploy/prod/docker-compose.yml`（api × 2 workers + web + PostgreSQL + Redis）。
+- **前端容器化**：`deploy/web/Dockerfile` 多阶段构建双端，Nginx 托管 `/` 与 `/admin/`，`/metrics` 仅内网。
+- **备份恢复**：`scripts/backup_db.sh`、`scripts/restore_db.sh`。
+- **运维手册**：`docs/operations.md`（拓扑、指标、对账、备份、回滚、多实例、故障处置、SLO）。
+- **CI**：新增 web 镜像构建任务。
+
+### Changed
+
+- `create_app` 增加指标中间件与可选遥测初始化。
+- 管理端构建支持 `ADMIN_BASE`，用于部署在 `/admin/` 子路径。
 
 ## [0.7.0] - 2026-12-07
 

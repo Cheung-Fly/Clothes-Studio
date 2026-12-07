@@ -3,7 +3,7 @@
 面向高校的「线上下单 + 定时段上门取送 + 网点集中洗涤」平台。学生在线选网点、选时段下单，网点员工按取件清单上门取衣、洗涤、送回。
 
 > 企业级生产项目：FastAPI + PostgreSQL + Redis + RabbitMQ 后端，Vue 3 双端（学生 H5 / 管理后台）。
-> 当前阶段：**v0.7.0 管理配置接口与批次楼栋分组**，详见 [路线图](#路线图)。
+> 当前阶段：**v1.0.0 企业基线**（可观测、对账、生产部署），详见 [路线图](#路线图)。
 
 ## 技术栈
 
@@ -70,8 +70,15 @@ npm run dev:admin     # http://localhost:5174  管理后台（staff01 / Passw0rd
 ## Docker
 
 ```powershell
+# 本地依赖栈（开发）
 docker compose -f deploy/compose/docker-compose.yml up --build
+
+# 生产编排（API + Web + PostgreSQL + Redis）
+cp deploy/prod/.env.example deploy/prod/.env   # 填写强密码
+docker compose -f deploy/prod/docker-compose.yml --env-file deploy/prod/.env up -d --build
 ```
+
+生产部署、指标告警、对账、备份恢复与故障处置见 [运维手册](docs/operations.md)。
 
 ## 文档
 
@@ -80,6 +87,7 @@ docker compose -f deploy/compose/docker-compose.yml up --build
 | [PRD v0.3](docs/prd-campus-laundry-v0.2.md) | 需求、流程、功能清单、决策记录 |
 | [架构 v0.2](docs/architecture-v0.2.md) | 企业级架构、SLO、可靠性、可观测、安全 |
 | [工程化手册](docs/engineering-handbook-v0.1.md) | 分支、CI、DoD、测试、发布、事故响应 |
+| [运维手册](docs/operations.md) | 生产拓扑、指标、对账、备份恢复、故障处置 |
 | [ADR](docs/adr/) | 架构决策记录 |
 | [发布说明](docs/releases/) | 每个版本的变更与升级指引 |
 
@@ -99,6 +107,6 @@ docker compose -f deploy/compose/docker-compose.yml up --build
 | v0.4.0 | 员工端履约接口、取件批次、门店数据域 | ✅ 已发布 |
 | v0.5.0 | 学生端 H5（登录 / 网点 / 下单 / 订单 / 支付） | ✅ 已发布 |
 | v0.6.0 | 管理后台（员工接单 / 批次 / 状态操作）、token 自动刷新 | ✅ 已发布 |
-| v0.7.0 | 管理配置接口、批次楼栋分组、容量保护 | ✅ 当前 |
-| v0.8.0 | 管理配置界面、批次路线优化 | 计划中 |
-| v1.0.0 | 企业基线：多实例部署、可观测、对账、容灾演练 | 计划中 |
+| v0.7.0 | 管理配置接口、批次楼栋分组、容量保护 | ✅ 已发布 |
+| v1.0.0 | 企业基线：指标、OTel、对账、生产编排、备份恢复 | ✅ 当前 |
+| v1.1.0 | 管理配置界面、批次路线优化、指标多进程 | 计划中 |
