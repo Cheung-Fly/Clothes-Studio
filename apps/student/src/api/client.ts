@@ -1,9 +1,12 @@
 import type {
   Me,
+  NotificationItem,
+  NotificationList,
   Order,
   OrderList,
   OrderPayload,
   Quote,
+  ReviewPayload,
   Slot,
   Store,
   StoreDetail,
@@ -204,5 +207,20 @@ export const api = {
       );
     }
     return response.blob();
+  },
+  notifications(cursor?: number): Promise<NotificationList> {
+    return request(`/notifications${cursor ? `?cursor=${cursor}` : ""}`);
+  },
+  markNotificationRead(id: number): Promise<NotificationItem> {
+    return request(`/notifications/${id}/read`, { method: "POST" });
+  },
+  markAllNotificationsRead(): Promise<void> {
+    return request("/notifications/read-all", { method: "POST" });
+  },
+  createReview(orderNo: string, payload: ReviewPayload): Promise<void> {
+    return request(`/orders/${orderNo}/review`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };

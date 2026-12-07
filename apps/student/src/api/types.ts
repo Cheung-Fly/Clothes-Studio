@@ -98,9 +98,32 @@ export interface Order {
   created_at: string;
   door_photo: boolean;
   door_marked_at: string | null;
+  reviewed: boolean;
 }
 
 export interface OrderList {
   items: Order[];
   next_cursor: number | null;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  order_no: string | null;
+  read: boolean;
+  created_at: string;
+}
+
+export interface NotificationList {
+  items: NotificationItem[];
+  unread_count: number;
+  next_cursor: number | null;
+}
+
+export interface ReviewPayload {
+  rating: number;
+  tags: string[];
+  content: string | null;
 }

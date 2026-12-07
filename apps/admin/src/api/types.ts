@@ -29,6 +29,7 @@ export interface Order {
   created_at: string;
   door_photo: boolean;
   door_marked_at: string | null;
+  reviewed: boolean;
 }
 
 export interface OrderList {
@@ -73,4 +74,18 @@ export interface AdminSlot {
   leg_type: string;
   capacity: number;
   used: number;
+}
+
+export interface ReviewItem {
+  id: number;
+  order_no: string;
+  rating: number;
+  tags: string[];
+  content: string | null;
+  created_at: string;
+}
+
+export interface ReviewList {
+  items: ReviewItem[];
+  average_rating: number | null;
 }

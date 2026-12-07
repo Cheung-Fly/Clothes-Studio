@@ -31,6 +31,11 @@ export const router = createRouter({
       name: "order-detail",
       component: () => import("@/pages/OrderDetailPage.vue"),
     },
+    {
+      path: "/messages",
+      name: "messages",
+      component: () => import("@/pages/MessagesPage.vue"),
+    },
   ],
   scrollBehavior() {
     return { top: 0 };

@@ -23,6 +23,17 @@ const acting = ref(false);
 const uploading = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 const photoUrl = ref<string | null>(null);
+const reviewOpen = ref(false);
+const rating = ref(5);
+const reviewContent = ref("");
+const selectedTags = ref<string[]>([]);
+const submittingReview = ref(false);
+
+const TAG_OPTIONS = ["准时", "干净", "态度好", "包装完好"];
+
+const canReview = computed(
+  () => order.value !== null && order.value.status === "COMPLETED" && !order.value.reviewed,
+);
 
 const needsPickup = computed(
   () =>
@@ -116,6 +127,38 @@ async function cancel(): Promise<void> {
     acting.value = false;
   }
 }
+
+function toggleTag(tag: string): void {
+  if (selectedTags.value.includes(tag)) {
+    selectedTags.value = selectedTags.value.filter((item) => item !== tag);
+  } else {
+    selectedTags.value = [...selectedTags.value, tag];
+  }
+}
+
+async function submitReview(): Promise<void> {
+  if (rating.value < 1) {
+    showToast("请先选择评分");
+    return;
+  }
+  submittingReview.value = true;
+  try {
+    await api.createReview(orderNo, {
+      rating: rating.value,
+      tags: selectedTags.value,
+      content: reviewContent.value.trim() || null,
+    });
+    if (order.value) {
+      order.value.reviewed = true;
+    }
+    reviewOpen.value = false;
+    showSuccessToast("评价成功");
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "评价失败");
+  } finally {
+    submittingReview.value = false;
+  }
+}
 </script>
 
 <template>
@@ -199,6 +242,15 @@ async function cancel(): Promise<void> {
         </div>
       </div>
 
+      <template v-if="canReview">
+        <div class="section-title">评价</div>
+        <div class="card review">
+          <p class="review__tip">洗得怎么样？给网点一个评价吧。</p>
+          <van-button block round type="primary" @click="reviewOpen = true">去评价</van-button>
+        </div>
+      </template>
+      <p v-else-if="order.reviewed" class="reviewed-hint">已评价，感谢你的反馈</p>
+
       <div class="actions">
         <van-button
           v-if="order.status === 'CREATED'"
@@ -222,6 +274,42 @@ async function cancel(): Promise<void> {
         </van-button>
       </div>
     </template>
+
+    <van-popup v-model:show="reviewOpen" position="bottom" round>
+      <div class="review-sheet">
+        <h3>评价订单</h3>
+        <van-rate v-model="rating" :size="30" />
+        <div class="review-tags">
+          <button
+            v-for="tag in TAG_OPTIONS"
+            :key="tag"
+            type="button"
+            class="review-tag"
+            :class="{ 'review-tag--active': selectedTags.includes(tag) }"
+            @click="toggleTag(tag)"
+          >
+            {{ tag }}
+          </button>
+        </div>
+        <van-field
+          v-model="reviewContent"
+          type="textarea"
+          rows="3"
+          maxlength="500"
+          placeholder="说说这次服务（选填）"
+        />
+        <van-button
+          block
+          round
+          type="primary"
+          :loading="submittingReview"
+          class="review-submit"
+          @click="submitReview"
+        >
+          提交评价
+        </van-button>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -319,5 +407,53 @@ async function cancel(): Promise<void> {
   object-fit: cover;
   border-radius: 12px;
   margin-top: 10px;
+}
+
+.review__tip {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.reviewed-hint {
+  margin: 20px 4px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.review-sheet {
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+}
+
+.review-sheet h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.review-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.review-tag {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.review-tag--active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.review-submit {
+  margin-top: 20px;
 }
 </style>

@@ -6,6 +6,7 @@ import type {
   Order,
   OrderList,
   PickupBatchResponse,
+  ReviewList,
   TokenResponse,
 } from "./types";
 
@@ -221,5 +222,8 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     });
+  },
+  staffReviews(ratingMax = 5): Promise<ReviewList> {
+    return request(`/staff/reviews${query({ rating_max: ratingMax })}`);
   },
 };
