@@ -15,7 +15,7 @@ from app.domain.pricing.engine import DeliveryMode
 from app.models.catalog import SlotCapacity
 from app.models.identity import StudentProfile
 from app.models.order import Order, OrderStatusLog
-from app.models.org import Building
+from app.models.org import Building, StoreBuilding
 from app.schemas.staff import PickupBatch, PickupBatchResponse
 from app.services.orders import to_out
 
@@ -100,6 +100,7 @@ class StaffOrderService:
 
         profile_by_user: dict[int, StudentProfile] = {}
         building_names: dict[int, str] = {}
+        distance_by_building: dict[int, int] = {}
         if rows:
             user_ids = {order.user_id for order, _ in rows}
             profiles = (
@@ -120,7 +121,17 @@ class StaffOrderService:
                     )
                 ).scalars()
                 building_names = {building.id: building.name for building in buildings}
+                links = (
+                    await self._session.execute(
+                        select(StoreBuilding).where(
+                            StoreBuilding.store_id == store_id,
+                            StoreBuilding.building_id.in_(building_ids),
+                        )
+                    )
+                ).scalars()
+                distance_by_building = {link.building_id: link.distance_m for link in links}
 
+        route_key: dict[str, tuple[int, str, str]] = {}
         grouped: dict[int, PickupBatch] = {}
         for order, slot in rows:
             batch = grouped.get(slot.id)
@@ -134,14 +145,21 @@ class StaffOrderService:
                 grouped[slot.id] = batch
             item = to_out(order)
             profile = profile_by_user.get(order.user_id)
-            if profile is not None and profile.building_id is not None:
-                item.building_name = building_names.get(profile.building_id)
+            building_id = profile.building_id if profile is not None else None
+            if profile is not None and building_id is not None:
+                item.building_name = building_names.get(building_id)
+            distance = (
+                distance_by_building.get(building_id, 1_000_000)
+                if building_id is not None
+                else 1_000_000
+            )
+            route_key[order.order_no] = (distance, item.building_name or "", order.order_no)
             batch.orders.append(item)
             batch.order_count = len(batch.orders)
 
-        # 同批次内按楼栋聚合，楼栋内按订单号，便于员工按楼栋上门
+        # 路线顺序：先近楼栋、同楼栋按订单号，便于员工少走回头路
         for batch in grouped.values():
-            batch.orders.sort(key=lambda item: (item.building_name or "", item.order_no))
+            batch.orders.sort(key=lambda item: route_key[item.order_no])
 
         return PickupBatchResponse(
             date=target_date.isoformat(),

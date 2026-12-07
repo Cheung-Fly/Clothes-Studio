@@ -127,6 +127,24 @@ async def test_pickup_batches_group_by_slot(client: AsyncClient, seed: dict[str,
     assert batch["order_count"] == 1
 
 
+async def test_pickup_batch_orders_by_building_distance(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    near = await _auth(client, "20230001")
+    far = await _auth(client, "20230002")
+    staff = await _auth(client, "staff01")
+
+    await _create_paid_order(client, far, seed, slot_id=seed["pickup_slot_id"])
+    await _create_paid_order(client, near, seed, slot_id=seed["pickup_slot_id"])
+
+    today = datetime.now(UTC).date().isoformat()
+    body = (
+        await client.get(f"{STAFF_BASE}/pickup-batches", params={"date": today}, headers=staff)
+    ).json()
+    orders = body["batches"][0]["orders"]
+    assert [order["building_name"] for order in orders] == ["1 号楼", "2 号楼"]
+
+
 async def test_staff_order_list_is_store_scoped(client: AsyncClient, seed: dict[str, int]) -> None:
     student = await _auth(client, "20230001")
     staff = await _auth(client, "staff01")

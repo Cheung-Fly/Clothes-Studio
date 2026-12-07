@@ -1,6 +1,16 @@
 from __future__ import annotations
 
-from prometheus_client import Counter, Gauge, Histogram
+import os
+
+from prometheus_client import (
+    REGISTRY,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
+from prometheus_client.multiprocess import MultiProcessCollector
 
 REQUEST_COUNT = Counter(
     "http_requests_total",
@@ -32,3 +42,12 @@ SLOT_MISMATCH = Gauge(
 def observe_request(method: str, path: str, status: int, seconds: float) -> None:
     REQUEST_COUNT.labels(method, path, str(status)).inc()
     REQUEST_DURATION.labels(method, path).observe(seconds)
+
+
+def render_metrics() -> bytes:
+    """单进程直接输出；多 worker 时通过 PROMETHEUS_MULTIPROC_DIR 聚合。"""
+    if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        MultiProcessCollector(registry)  # type: ignore[no-untyped-call]
+        return generate_latest(registry)
+    return generate_latest(REGISTRY)

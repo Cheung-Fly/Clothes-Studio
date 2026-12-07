@@ -86,7 +86,8 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         await session.flush()
 
         building = Building(campus_id=campus.id, name="1 号楼")
-        session.add(building)
+        building2 = Building(campus_id=campus.id, name="2 号楼")
+        session.add_all([building, building2])
         await session.flush()
 
         store = Store(
@@ -107,6 +108,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         await session.flush()
 
         session.add(StoreBuilding(store_id=store.id, building_id=building.id, distance_m=120))
+        session.add(StoreBuilding(store_id=store.id, building_id=building2.id, distance_m=500))
 
         tshirt = ServiceItem(
             store_id=store.id,
@@ -199,6 +201,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         await session.flush()
 
         session.add(StudentProfile(user_id=student.id, building_id=building.id, room="101"))
+        session.add(StudentProfile(user_id=student2.id, building_id=building2.id, room="201"))
         session.add(StaffProfile(user_id=staff.id, store_id=store.id))
         session.add(StaffProfile(user_id=staff2.id, store_id=store2.id))
         await session.commit()
@@ -206,6 +209,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         return {
             "campus_id": campus.id,
             "building_id": building.id,
+            "building2_id": building2.id,
             "store_id": store.id,
             "store2_id": store2.id,
             "student_id": student.id,
