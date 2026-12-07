@@ -71,6 +71,16 @@ $env:PYTHONPATH = "."
 | GET | `/api/v1/staff/pickup-batches?date=` | 取件批次 |
 | POST | `/api/v1/staff/orders/{order_no}/{action}` | accept / reject / pickup / picked / ready / deliver / complete / exception |
 
+## 管理端接口（仅 ADMIN）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET/POST | `/api/v1/admin/stores` | 网点列表 / 新建 |
+| PATCH | `/api/v1/admin/stores/{id}` | 修改网点 |
+| GET/POST | `/api/v1/admin/stores/{id}/services` | 服务项列表 / 新建 |
+| PATCH | `/api/v1/admin/services/{id}` | 修改服务项 |
+| GET/PUT | `/api/v1/admin/stores/{id}/slots` | 查看 / upsert 时段容量 |
+
 ## 分层
 
 ```text

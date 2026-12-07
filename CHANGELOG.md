@@ -2,8 +2,26 @@
 
 ### Added
 
+- 管理配置界面（网点 / 服务 / 时段）（v0.8.0）
 - 企业基线：OpenTelemetry、对账任务、容灾演练（v1.0.0）
-- 前端容器化与 Nginx 托管
+
+## [0.7.0] - 2026-12-07
+
+管理端配置能力与批次可读性：管理员可以配置网点、服务与时段容量，取件批次按楼栋聚合。
+
+### Added
+
+- **管理配置接口**（`/api/v1/admin`，仅 `ADMIN`）：
+  - `GET/POST /admin/stores`、`PATCH /admin/stores/{id}`：网点增改与暂停营业。
+  - `GET/POST /admin/stores/{id}/services`、`PATCH /admin/services/{id}`：服务项增改与上下架。
+  - `GET/PUT /admin/stores/{id}/slots`：按「日期 + 开始时间 + 取/送腿」upsert 时段容量。
+- **容量保护**：调低容量不得低于已占用量，否则返回 `40001`。
+- **取件批次楼栋分组**：批次内订单带 `building_name`，按楼栋排序、楼栋内按订单号，员工可按楼栋上门。
+- **测试**：88 个用例；覆盖管理员创建网点/服务/时段、越权 403、容量下调拒绝、批次楼栋字段。
+
+### Changed
+
+- `OrderOut` 新增可选字段 `building_name`（仅员工批次场景填充，学生订单为 `null`）。
 
 ## [0.6.0] - 2026-12-07
 
