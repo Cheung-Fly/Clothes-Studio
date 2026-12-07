@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, time
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -18,8 +19,9 @@ from app.core.pii import encrypt_pii, phone_lookup_hash
 from app.core.security import hash_password
 from app.main import create_app
 from app.models.base import Base
+from app.models.catalog import ServiceItem, SlotCapacity
 from app.models.identity import StaffProfile, StudentProfile, User
-from app.models.org import Campus, Store
+from app.models.org import Building, Campus, Store, StoreBuilding
 
 TEST_SETTINGS = Settings(
     env="test",
@@ -45,9 +47,7 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 
 
 @pytest_asyncio.fixture
-async def session_factory(
-    engine: AsyncEngine,
-) -> async_sessionmaker[AsyncSession]:
+async def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
@@ -78,6 +78,10 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         session.add(campus)
         await session.flush()
 
+        building = Building(campus_id=campus.id, name="1 号楼")
+        session.add(building)
+        await session.flush()
+
         store = Store(
             campus_id=campus.id,
             name="一号洗衣房",
@@ -88,6 +92,50 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         session.add(store)
         await session.flush()
 
+        session.add(StoreBuilding(store_id=store.id, building_id=building.id, distance_m=120))
+
+        tshirt = ServiceItem(
+            store_id=store.id,
+            category="WASH",
+            name="T恤普通洗",
+            unit_type="PIECE",
+            price_cents=500,
+        )
+        bucket = ServiceItem(
+            store_id=store.id,
+            category="BUCKET",
+            name="标准桶洗",
+            unit_type="BUCKET",
+            price_cents=1990,
+        )
+        session.add_all([tshirt, bucket])
+        await session.flush()
+
+        today = datetime.now(UTC).date()
+        pickup_slot = SlotCapacity(
+            store_id=store.id,
+            slot_date=today,
+            start_time=time(10, 0),
+            leg_type="PICKUP",
+            capacity=2,
+        )
+        tight_slot = SlotCapacity(
+            store_id=store.id,
+            slot_date=today,
+            start_time=time(10, 30),
+            leg_type="PICKUP",
+            capacity=1,
+        )
+        return_slot = SlotCapacity(
+            store_id=store.id,
+            slot_date=today,
+            start_time=time(18, 0),
+            leg_type="RETURN",
+            capacity=5,
+        )
+        session.add_all([pickup_slot, tight_slot, return_slot])
+        await session.flush()
+
         student = User(
             campus_id=campus.id,
             role="STUDENT",
@@ -96,6 +144,13 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
             display_name="张三",
             phone_enc=encrypt_pii(STUDENT_PHONE, key=TEST_SETTINGS.pii_key),
             phone_hash=phone_lookup_hash(STUDENT_PHONE, key=TEST_SETTINGS.pii_key),
+        )
+        student2 = User(
+            campus_id=campus.id,
+            role="STUDENT",
+            login_name="20230002",
+            password_hash=hash_password(STUDENT_PASSWORD),
+            display_name="王五",
         )
         staff = User(
             campus_id=campus.id,
@@ -119,7 +174,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
             display_name="停用账号",
             status="DISABLED",
         )
-        session.add_all([student, staff, admin, disabled])
+        session.add_all([student, student2, staff, admin, disabled])
         await session.flush()
 
         session.add(StudentProfile(user_id=student.id, room="101"))
@@ -128,9 +183,16 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
 
         return {
             "campus_id": campus.id,
+            "building_id": building.id,
             "store_id": store.id,
             "student_id": student.id,
+            "student2_id": student2.id,
             "staff_id": staff.id,
             "admin_id": admin.id,
             "disabled_id": disabled.id,
+            "tshirt_id": tshirt.id,
+            "bucket_id": bucket.id,
+            "pickup_slot_id": pickup_slot.id,
+            "tight_slot_id": tight_slot.id,
+            "return_slot_id": return_slot.id,
         }

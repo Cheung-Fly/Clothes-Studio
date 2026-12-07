@@ -49,6 +49,20 @@ $env:PYTHONPATH = "."
 | POST | `/api/v1/auth/logout` | 撤销 refresh token |
 | GET | `/api/v1/auth/me` | 当前身份与数据域 |
 
+## 业务接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/stores?building_id=` | 附近网点（按距离排序） |
+| GET | `/api/v1/stores/{id}` | 网点详情与服务项 |
+| GET | `/api/v1/stores/{id}/slots?date=&leg=` | 时段余量 |
+| POST | `/api/v1/orders/quote` | 报价并返回签名 token |
+| POST | `/api/v1/orders` | 下单（`Idempotency-Key`） |
+| GET | `/api/v1/orders` | 我的订单 |
+| GET | `/api/v1/orders/{order_no}` | 订单详情 |
+| POST | `/api/v1/orders/{order_no}/cancel` | 取消并释放容量 |
+| POST | `/api/v1/orders/{order_no}/pay` | Mock 支付 |
+
 ## 分层
 
 ```text

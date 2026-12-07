@@ -19,6 +19,7 @@ class ErrorCode(IntEnum):
     UNAUTHORIZED = 40101
     FORBIDDEN = 40301
     DATA_SCOPE_DENIED = 40302
+    NOT_FOUND = 40401
     SLOT_FULL = 40901
     STATE_CONFLICT = 40902
     QUOTE_EXPIRED = 40903
@@ -31,6 +32,7 @@ _DEFAULT_STATUS: dict[ErrorCode, int] = {
     ErrorCode.UNAUTHORIZED: 401,
     ErrorCode.FORBIDDEN: 403,
     ErrorCode.DATA_SCOPE_DENIED: 403,
+    ErrorCode.NOT_FOUND: 404,
     ErrorCode.SLOT_FULL: 409,
     ErrorCode.STATE_CONFLICT: 409,
     ErrorCode.QUOTE_EXPIRED: 409,
