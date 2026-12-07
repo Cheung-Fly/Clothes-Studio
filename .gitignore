@@ -23,6 +23,7 @@ dist/
 
 # ---- Tooling cache ----
 .uv-cache/
+pytest-cache-files-*
 
 # ---- Env & secrets ----
 .env
