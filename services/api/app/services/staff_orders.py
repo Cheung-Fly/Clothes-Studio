@@ -11,7 +11,9 @@ from app.domain.identity import Principal, Role
 from app.domain.order.state_machine import state_machine
 from app.domain.order.status import OrderAction, OrderStatus
 from app.models.catalog import SlotCapacity
+from app.models.identity import StudentProfile
 from app.models.order import Order, OrderStatusLog
+from app.models.org import Building
 from app.schemas.staff import PickupBatch, PickupBatchResponse
 from app.services.orders import to_out
 
@@ -93,6 +95,29 @@ class StaffOrderService:
         )
         rows = (await self._session.execute(statement)).all()
 
+        profile_by_user: dict[int, StudentProfile] = {}
+        building_names: dict[int, str] = {}
+        if rows:
+            user_ids = {order.user_id for order, _ in rows}
+            profiles = (
+                await self._session.execute(
+                    select(StudentProfile).where(StudentProfile.user_id.in_(user_ids))
+                )
+            ).scalars()
+            profile_by_user = {profile.user_id: profile for profile in profiles}
+            building_ids = {
+                profile.building_id
+                for profile in profile_by_user.values()
+                if profile.building_id is not None
+            }
+            if building_ids:
+                buildings = (
+                    await self._session.execute(
+                        select(Building).where(Building.id.in_(building_ids))
+                    )
+                ).scalars()
+                building_names = {building.id: building.name for building in buildings}
+
         grouped: dict[int, PickupBatch] = {}
         for order, slot in rows:
             batch = grouped.get(slot.id)
@@ -104,8 +129,16 @@ class StaffOrderService:
                     orders=[],
                 )
                 grouped[slot.id] = batch
-            batch.orders.append(to_out(order))
+            item = to_out(order)
+            profile = profile_by_user.get(order.user_id)
+            if profile is not None and profile.building_id is not None:
+                item.building_name = building_names.get(profile.building_id)
+            batch.orders.append(item)
             batch.order_count = len(batch.orders)
+
+        # 同批次内按楼栋聚合，楼栋内按订单号，便于员工按楼栋上门
+        for batch in grouped.values():
+            batch.orders.sort(key=lambda item: (item.building_name or "", item.order_no))
 
         return PickupBatchResponse(
             date=target_date.isoformat(),

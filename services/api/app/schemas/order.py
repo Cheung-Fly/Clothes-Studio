@@ -62,6 +62,7 @@ class OrderOut(BaseModel):
     return_slot_id: int | None
     remark: str | None
     created_at: datetime
+    building_name: str | None = None
 
 
 class OrderListResponse(BaseModel):

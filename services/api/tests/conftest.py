@@ -191,7 +191,7 @@ async def seed(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, i
         session.add_all([student, student2, staff, staff2, admin, disabled])
         await session.flush()
 
-        session.add(StudentProfile(user_id=student.id, room="101"))
+        session.add(StudentProfile(user_id=student.id, building_id=building.id, room="101"))
         session.add(StaffProfile(user_id=staff.id, store_id=store.id))
         session.add(StaffProfile(user_id=staff2.id, store_id=store2.id))
         await session.commit()
