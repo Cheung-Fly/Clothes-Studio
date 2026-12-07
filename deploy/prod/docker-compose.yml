@@ -16,6 +16,9 @@ services:
       APP_DEBUG: "false"
       APP_DATABASE_URL: postgresql+asyncpg://laundry:${POSTGRES_PASSWORD}@postgres:5432/laundry
       APP_REDIS_URL: redis://redis:6379/0
+      APP_MEDIA_ROOT: /app/media
+    volumes:
+      - media:/app/media
     command:
       - uvicorn
       - app.main:app
@@ -84,3 +87,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  media:
