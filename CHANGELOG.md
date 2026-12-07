@@ -2,8 +2,28 @@
 
 ### Added
 
-- 员工端接单 / 取件 / 送达接口（v0.4.0）
-- 学生端 H5 与管理后台（v0.4.0）
+- 学生端 H5 与管理后台（v0.5.0）
+- 管理后台配置接口（网点 / 服务 / 时段）
+
+## [0.4.0] - 2026-12-07
+
+履约闭环：员工可以接单、取件、洗涤、送达，按取件时段生成批次清单。
+
+### Added
+
+- **员工端履约接口**（前缀 `/api/v1/staff`，仅 `STAFF` 角色）：
+  - `GET /staff/orders`：本店订单列表，支持按状态筛选与游标分页。
+  - `POST /staff/orders/{order_no}/accept|reject`：接单 / 拒单（拒单需填原因）。
+  - `POST /staff/orders/{order_no}/pickup|picked`：出发取件 / 确认取件。
+  - `POST /staff/orders/{order_no}/ready|deliver|complete`：洗完 / 出发送回 / 完成。
+  - `POST /staff/orders/{order_no}/exception`：异常上报（无人、破损等）。
+- **取件批次**：`GET /staff/pickup-batches?date=`，按取件时段聚合当日待取订单，返回批次内订单列表。
+- **门店数据域**：员工只能读写本店订单，跨店操作返回 `40302`；路由级 `require_roles(STAFF)` 拦截学生与管理员。
+- **测试**：82 个用例，覆盖率 82.43%；覆盖完整履约链路、拒单退款、异常上报、自取完成、越权与非法迁移。
+
+### Changed
+
+- 员工端状态迁移复用 `OrderStateMachine`，每次迁移写 `order_status_logs`，操作人记录为员工账号。
 
 ## [0.3.0] - 2026-12-07
 
