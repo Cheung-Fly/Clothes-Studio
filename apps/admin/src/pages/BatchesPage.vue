@@ -3,7 +3,7 @@ import { onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 
 import { api } from "@/api/client";
-import type { PickupBatch } from "@/api/types";
+import type { Order, PickupBatch } from "@/api/types";
 import { DELIVERY_LABEL, formatTime, STATUS_LABEL, today, yuan } from "@/lib/format";
 
 const date = ref(today());
@@ -22,6 +22,17 @@ async function load(): Promise<void> {
 }
 
 onMounted(load);
+
+async function viewPhoto(order: Order): Promise<void> {
+  try {
+    const blob = await api.doorPhotoBlob(order.order_no);
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener");
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "照片加载失败");
+  }
+}
 </script>
 
 <template>
@@ -66,6 +77,20 @@ onMounted(load);
         </el-table-column>
         <el-table-column label="金额" width="100">
           <template #default="{ row }">{{ yuan(row.total_cents) }}</template>
+        </el-table-column>
+        <el-table-column label="门口照" width="110">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.door_photo"
+              link
+              type="primary"
+              size="small"
+              @click="viewPhoto(row)"
+            >
+              查看
+            </el-button>
+            <span v-else class="muted">—</span>
+          </template>
         </el-table-column>
         <el-table-column label="下单时间" width="170">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>

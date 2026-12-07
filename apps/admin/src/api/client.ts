@@ -137,4 +137,19 @@ export const api = {
   batches(date: string): Promise<PickupBatchResponse> {
     return request(`/staff/pickup-batches${query({ date })}`);
   },
+  async doorPhotoBlob(orderNo: string): Promise<Blob> {
+    const headers = new Headers();
+    if (accessToken) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+    let response = await fetch(`${BASE}/orders/${orderNo}/door-photo`, { headers });
+    if (response.status === 401 && (await refreshOnce())) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+      response = await fetch(`${BASE}/orders/${orderNo}/door-photo`, { headers });
+    }
+    if (!response.ok) {
+      throw new ApiError(response.status, "照片加载失败", response.status);
+    }
+    return response.blob();
+  },
 };

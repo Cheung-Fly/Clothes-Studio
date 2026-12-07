@@ -9,9 +9,11 @@ const ACCEPT: AdminAction = { key: "accept", label: "接单", type: "primary" };
 const REJECT: AdminAction = { key: "reject", label: "拒单", type: "danger", needsReason: true };
 const PICKUP: AdminAction = { key: "pickup", label: "出发取件", type: "primary" };
 const PICKED: AdminAction = { key: "picked", label: "确认取件", type: "success" };
+const RECEIVE: AdminAction = { key: "receive", label: "到店收衣", type: "primary" };
 const READY: AdminAction = { key: "ready", label: "洗完", type: "success" };
 const DELIVER: AdminAction = { key: "deliver", label: "出发送回", type: "primary" };
 const COMPLETE: AdminAction = { key: "complete", label: "完成", type: "success" };
+const COMPLETE_SELF: AdminAction = { key: "complete", label: "确认取走", type: "success" };
 const EXCEPTION: AdminAction = {
   key: "exception",
   label: "异常",
@@ -19,18 +21,24 @@ const EXCEPTION: AdminAction = {
   needsReason: true,
 };
 
-export function actionsFor(status: string): AdminAction[] {
+const PICKUP_MODES = new Set(["DOOR_BOTH", "DOOR_PICKUP"]);
+const DELIVERY_MODES = new Set(["DOOR_BOTH", "DOOR_RETURN"]);
+
+export function actionsFor(status: string, deliveryMode: string): AdminAction[] {
+  const needsPickup = PICKUP_MODES.has(deliveryMode);
+  const needsDelivery = DELIVERY_MODES.has(deliveryMode);
+
   switch (status) {
     case "PAID":
       return [ACCEPT, REJECT];
     case "ACCEPTED":
-      return [PICKUP];
+      return needsPickup ? [PICKUP] : [RECEIVE];
     case "PICKING":
       return [PICKED, EXCEPTION];
     case "PICKED":
       return [READY];
     case "READY":
-      return [DELIVER, COMPLETE];
+      return needsDelivery ? [DELIVER] : [COMPLETE_SELF];
     case "DELIVERING":
       return [COMPLETE, EXCEPTION];
     default:

@@ -96,6 +96,8 @@ export interface Order {
   return_slot_id: number | null;
   remark: string | null;
   created_at: string;
+  door_photo: boolean;
+  door_marked_at: string | null;
 }
 
 export interface OrderList {

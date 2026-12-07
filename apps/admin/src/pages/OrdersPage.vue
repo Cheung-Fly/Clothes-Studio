@@ -61,6 +61,17 @@ async function runAction(
     ElMessage.error(error instanceof Error ? error.message : "操作失败");
   }
 }
+
+async function viewPhoto(order: Order): Promise<void> {
+  try {
+    const blob = await api.doorPhotoBlob(order.order_no);
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener");
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "照片加载失败");
+  }
+}
 </script>
 
 <template>
@@ -110,13 +121,27 @@ async function runAction(
       <el-table-column label="下单时间" width="170">
         <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
       </el-table-column>
+      <el-table-column label="门口照" width="100">
+        <template #default="{ row }">
+          <el-button
+            v-if="row.door_photo"
+            link
+            type="primary"
+            size="small"
+            @click="viewPhoto(row)"
+          >
+            查看
+          </el-button>
+          <span v-else class="muted">—</span>
+        </template>
+      </el-table-column>
       <el-table-column label="备注" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">{{ row.remark || "—" }}</template>
       </el-table-column>
       <el-table-column label="操作" width="300" fixed="right">
         <template #default="{ row }">
           <el-button
-            v-for="action in actionsFor(row.status)"
+            v-for="action in actionsFor(row.status, row.delivery_mode)"
             :key="action.key"
             size="small"
             :type="action.type"
@@ -124,7 +149,9 @@ async function runAction(
           >
             {{ action.label }}
           </el-button>
-          <span v-if="actionsFor(row.status).length === 0" class="muted">—</span>
+          <span v-if="actionsFor(row.status, row.delivery_mode).length === 0" class="muted">
+            —
+          </span>
         </template>
       </el-table-column>
     </el-table>

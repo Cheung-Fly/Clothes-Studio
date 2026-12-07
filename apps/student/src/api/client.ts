@@ -77,6 +77,34 @@ function refreshOnce(): Promise<boolean> {
   return refreshPromise;
 }
 
+async function authorizedFetch(
+  path: string,
+  init: RequestInit = {},
+  retry = true,
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+  const response = await fetch(`${BASE}${path}`, { ...init, headers });
+  if (response.status === 401 && retry && (await refreshOnce())) {
+    return authorizedFetch(path, init, false);
+  }
+  return response;
+}
+
+async function parseResponse<T>(response: Response, fallback: string): Promise<T> {
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      body?.code ?? -1,
+      body?.detail ?? fallback,
+      response.status,
+    );
+  }
+  return body as T;
+}
+
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -155,5 +183,26 @@ export const api = {
   },
   pay(orderNo: string): Promise<Order> {
     return request(`/orders/${orderNo}/pay`, { method: "POST" });
+  },
+  async uploadDoorPhoto(orderNo: string, file: File): Promise<Order> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await authorizedFetch(`/orders/${orderNo}/door-photo`, {
+      method: "POST",
+      body: form,
+    });
+    return parseResponse<Order>(response, "上传失败");
+  },
+  async doorPhotoBlob(orderNo: string): Promise<Blob> {
+    const response = await authorizedFetch(`/orders/${orderNo}/door-photo`);
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new ApiError(
+        body?.code ?? -1,
+        body?.detail ?? "照片加载失败",
+        response.status,
+      );
+    }
+    return response.blob();
   },
 };

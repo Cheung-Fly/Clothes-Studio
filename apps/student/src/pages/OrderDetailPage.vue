@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { showConfirmDialog, showSuccessToast, showToast } from "vant";
 import { useRoute, useRouter } from "vue-router";
 
@@ -20,6 +20,24 @@ const orderNo = String(route.params.orderNo);
 const order = ref<Order | null>(null);
 const loading = ref(true);
 const acting = ref(false);
+const uploading = ref(false);
+const fileInput = ref<HTMLInputElement | null>(null);
+const photoUrl = ref<string | null>(null);
+
+const needsPickup = computed(
+  () =>
+    order.value !== null &&
+    (order.value.delivery_mode === "DOOR_BOTH" ||
+      order.value.delivery_mode === "DOOR_PICKUP"),
+);
+
+const canMarkDoor = computed(
+  () =>
+    needsPickup.value &&
+    order.value !== null &&
+    (order.value.status === "PAID" || order.value.status === "ACCEPTED") &&
+    !order.value.door_photo,
+);
 
 async function load(): Promise<void> {
   try {
@@ -31,7 +49,44 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load);
+async function loadPhotoPreview(): Promise<void> {
+  if (!order.value?.door_photo) {
+    return;
+  }
+  try {
+    photoUrl.value = URL.createObjectURL(await api.doorPhotoBlob(orderNo));
+  } catch {
+    /* 预览失败不阻塞页面 */
+  }
+}
+
+onMounted(async () => {
+  await load();
+  await loadPhotoPreview();
+});
+
+function pickPhoto(): void {
+  fileInput.value?.click();
+}
+
+async function onFileChange(event: Event): Promise<void> {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  target.value = "";
+  if (!file || !order.value) {
+    return;
+  }
+  uploading.value = true;
+  try {
+    order.value = await api.uploadDoorPhoto(orderNo, file);
+    await loadPhotoPreview();
+    showSuccessToast("已标记放门口");
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "上传失败");
+  } finally {
+    uploading.value = false;
+  }
+}
 
 async function pay(): Promise<void> {
   acting.value = true;
@@ -95,6 +150,38 @@ async function cancel(): Promise<void> {
           <strong>{{ order.remark }}</strong>
         </div>
       </div>
+
+      <template v-if="needsPickup && (canMarkDoor || order.door_photo)">
+        <div class="section-title">门口取件</div>
+        <div class="card door">
+          <template v-if="canMarkDoor">
+            <p class="door__tip">
+              把桶放到寝室门口后拍张照，取件员凭照片直接取走，不用敲门。
+            </p>
+            <input
+              ref="fileInput"
+              class="door__input"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              @change="onFileChange"
+            />
+            <van-button block round type="primary" :loading="uploading" @click="pickPhoto">
+              拍照标记放门口
+            </van-button>
+          </template>
+          <template v-else>
+            <div class="row">
+              <strong>已标记放门口</strong>
+              <van-tag type="success">已拍照</van-tag>
+            </div>
+            <p class="muted">
+              {{ order.door_marked_at ? formatTime(order.door_marked_at) : "" }}
+            </p>
+            <img v-if="photoUrl" :src="photoUrl" class="door__img" alt="门口照片" />
+          </template>
+        </div>
+      </template>
 
       <div class="section-title">金额</div>
       <div class="card stack">
@@ -213,5 +300,24 @@ async function cancel(): Promise<void> {
   flex-direction: column;
   gap: 12px;
   margin-top: 24px;
+}
+
+.door__tip {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.door__input {
+  display: none;
+}
+
+.door__img {
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-top: 10px;
 }
 </style>
