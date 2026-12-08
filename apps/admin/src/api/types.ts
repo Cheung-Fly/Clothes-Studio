@@ -102,3 +102,27 @@ export interface CouponItem {
   status: string;
   used_at: string | null;
 }
+
+export interface ReportDaily {
+  date: string;
+  orders: number;
+  revenue_cents: number;
+}
+
+export interface ReportServiceStat {
+  name: string;
+  quantity: number;
+  amount_cents: number;
+}
+
+export interface ReportSummary {
+  from_date: string;
+  to_date: string;
+  orders_total: number;
+  orders_completed: number;
+  orders_cancelled: number;
+  revenue_cents: number;
+  avg_rating: number | null;
+  daily: ReportDaily[];
+  top_services: ReportServiceStat[];
+}

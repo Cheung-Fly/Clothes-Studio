@@ -7,6 +7,7 @@ import type {
   Order,
   OrderList,
   PickupBatchResponse,
+  ReportSummary,
   ReviewList,
   TokenResponse,
 } from "./types";
@@ -243,5 +244,24 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+  adminReport(from: string, to: string): Promise<ReportSummary> {
+    return request(`/admin/reports/summary${query({ from, to })}`);
+  },
+  async adminReportCsv(from: string, to: string): Promise<Blob> {
+    const headers = new Headers();
+    if (accessToken) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+    const path = `/admin/reports/orders.csv${query({ from, to })}`;
+    let response = await fetch(`${BASE}${path}`, { headers });
+    if (response.status === 401 && (await refreshOnce())) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+      response = await fetch(`${BASE}${path}`, { headers });
+    }
+    if (!response.ok) {
+      throw new ApiError(response.status, "导出失败", response.status);
+    }
+    return response.blob();
   },
 };

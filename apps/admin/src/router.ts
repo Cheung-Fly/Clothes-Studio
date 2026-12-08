@@ -49,6 +49,12 @@ export const router = createRouter({
           meta: { title: "优惠券", roles: ["ADMIN"] },
         },
         {
+          path: "reports",
+          name: "reports",
+          component: () => import("@/pages/ReportsPage.vue"),
+          meta: { title: "经营报表", roles: ["ADMIN"] },
+        },
+        {
           path: "config/stores",
           name: "config-stores",
           component: () => import("@/pages/ConfigStoresPage.vue"),
