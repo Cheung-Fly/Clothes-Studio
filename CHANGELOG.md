@@ -2,9 +2,28 @@
 
 ### Added
 
-- 支付记录与 Mock 网关适配器、优惠券（满减 / 折扣、限用一次、取消退回）——v1.3.0 进行中
-- 管理端优惠券页面、学生端下单优惠码
-- 报表导出（待完成）
+- 真实支付通道对接（微信 / 支付宝）、短信与公众号通知（后续版本）
+
+## [1.3.0] - 2026-12-08
+
+商业化能力：支付流水、优惠券与经营报表。
+
+### Added
+
+- **支付流水**：新增 `payments` 表与 `PaymentService`，支付成功落 `channel / trade_no / amount / status`。
+- **网关适配器**：`MockGateway.charge()` 与真实网关同构，替换实现即可接入微信 / 支付宝。
+- **支付查询**：`GET /orders/{order_no}/payments`。
+- **优惠券**：满减与折扣两种类型、最低订单门槛、有效期、限用一次；下单报价与订单 token 绑定优惠码，防换券；取消订单自动退回优惠券。
+- **管理端优惠券**：`GET/POST /admin/coupons`，界面支持列表与新建。
+- **学生端优惠码**：下单页输入优惠码试算并展示优惠金额，订单详情展示优惠行。
+- **经营报表**：`GET /admin/reports/summary`（单量、营收、完成数、好评率、每日趋势、服务项 Top 10）与 `GET /admin/reports/orders.csv` 导出。
+- **管理端报表页**：日期区间查询、指标卡片、每日与 Top 服务表格、CSV 下载。
+- **迁移** `0005_payments_coupons`：`payments`、`coupons` 表与 `orders.discount_cents`。
+
+### Changed
+
+- 订单输出新增 `discount_cents`；报价响应新增 `coupon_code`。
+- 测试增至 116 个。
 
 ## [1.2.0] - 2026-12-08
 
