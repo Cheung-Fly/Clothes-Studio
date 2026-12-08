@@ -162,6 +162,7 @@ export const api = {
     store_id: number;
     delivery_mode: string;
     items: { service_id: number; quantity: number }[];
+    coupon_code?: string | null;
   }): Promise<Quote> {
     return request("/orders/quote", {
       method: "POST",

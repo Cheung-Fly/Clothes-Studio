@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { showToast } from "vant";
 import { useRoute, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
-import type { DeliveryMode, Slot, StoreDetail } from "@/api/types";
+import type { DeliveryMode, Quote, Slot, StoreDetail } from "@/api/types";
 import { yuan } from "@/lib/format";
 
 const route = useRoute();
@@ -19,6 +19,9 @@ const selectedSlot = ref<number | null>(null);
 const remark = ref("");
 const loading = ref(true);
 const submitting = ref(false);
+const couponCode = ref("");
+const couponPreview = ref<Quote | null>(null);
+const applying = ref(false);
 
 function today(): string {
   const now = new Date();
@@ -77,7 +80,42 @@ const deliveryFee = computed(() => {
   }
 });
 
-const total = computed(() => subtotal.value + deliveryFee.value);
+const total = computed(() =>
+  couponPreview.value ? couponPreview.value.total_cents : subtotal.value + deliveryFee.value,
+);
+
+watch([mode, subtotal], () => {
+  couponPreview.value = null;
+});
+
+async function applyCoupon(): Promise<void> {
+  const code = couponCode.value.trim();
+  if (!code) {
+    showToast("请输入优惠码");
+    return;
+  }
+  if (items.value.length === 0) {
+    showToast("请先选择服务");
+    return;
+  }
+  applying.value = true;
+  try {
+    const quote = await api.quote({
+      store_id: storeId,
+      delivery_mode: mode.value,
+      items: items.value,
+      coupon_code: code,
+    });
+    couponPreview.value = quote;
+    couponCode.value = quote.coupon_code ?? code;
+    showToast(`已优惠 ${yuan(quote.discount_cents)}`);
+  } catch (error) {
+    couponPreview.value = null;
+    showToast(error instanceof Error ? error.message : "优惠券不可用");
+  } finally {
+    applying.value = false;
+  }
+}
 
 const modeOptions = computed(() => {
   const pickup = store.value?.pickup_fee_cents ?? 0;
@@ -109,6 +147,7 @@ async function submit(): Promise<void> {
       store_id: store.value.id,
       delivery_mode: mode.value,
       items: items.value,
+      coupon_code: couponPreview.value?.coupon_code ?? null,
     });
     const order = await api.createOrder(
       {
@@ -119,6 +158,7 @@ async function submit(): Promise<void> {
         return_slot_id: null,
         remark: remark.value.trim() || null,
         quote_token: quote.quote_token,
+        coupon_code: quote.coupon_code,
       },
       crypto.randomUUID(),
     );
@@ -204,6 +244,19 @@ async function submit(): Promise<void> {
           placeholder="例如：有污渍需预处理 / 无电梯"
         />
       </div>
+
+      <div class="section-title">优惠券</div>
+      <div class="card coupon">
+        <div class="coupon__row">
+          <van-field v-model="couponCode" placeholder="输入优惠码" />
+          <van-button size="small" type="primary" plain :loading="applying" @click="applyCoupon">
+            使用
+          </van-button>
+        </div>
+        <p v-if="couponPreview" class="coupon__ok">
+          已优惠 {{ yuan(couponPreview.discount_cents) }}
+        </p>
+      </div>
     </template>
 
     <div class="bottom-bar">
@@ -285,6 +338,25 @@ async function submit(): Promise<void> {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+
+.coupon__row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.coupon__row :deep(.van-field) {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f3f7f7;
+}
+
+.coupon__ok {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--brand);
 }
 
 .slot {

@@ -236,6 +236,10 @@ async function submitReview(): Promise<void> {
           <span>配送费</span>
           <strong>{{ yuan(order.delivery_fee_cents) }}</strong>
         </div>
+        <div v-if="order.discount_cents > 0" class="line">
+          <span>优惠</span>
+          <strong class="discount">-{{ yuan(order.discount_cents) }}</strong>
+        </div>
         <div class="line line--total">
           <span>合计</span>
           <strong>{{ yuan(order.total_cents) }}</strong>
@@ -381,6 +385,10 @@ async function submitReview(): Promise<void> {
 .line--total strong {
   font-size: 22px;
   color: var(--brand);
+}
+
+.discount {
+  color: var(--van-danger-color);
 }
 
 .actions {

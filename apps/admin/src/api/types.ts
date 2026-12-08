@@ -89,3 +89,16 @@ export interface ReviewList {
   items: ReviewItem[];
   average_rating: number | null;
 }
+
+export interface CouponItem {
+  id: number;
+  code: string;
+  name: string;
+  type: string;
+  value: number;
+  min_order_cents: number;
+  valid_from: string;
+  valid_to: string;
+  status: string;
+  used_at: string | null;
+}

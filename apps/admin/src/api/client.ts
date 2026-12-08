@@ -2,6 +2,7 @@ import type {
   AdminService,
   AdminSlot,
   AdminStore,
+  CouponItem,
   Me,
   Order,
   OrderList,
@@ -225,5 +226,22 @@ export const api = {
   },
   staffReviews(ratingMax = 5): Promise<ReviewList> {
     return request(`/staff/reviews${query({ rating_max: ratingMax })}`);
+  },
+  adminCoupons(): Promise<CouponItem[]> {
+    return request("/admin/coupons");
+  },
+  adminCreateCoupon(payload: {
+    code: string;
+    name: string;
+    type: string;
+    value: number;
+    min_order_cents: number;
+    valid_from: string;
+    valid_to: string;
+  }): Promise<CouponItem> {
+    return request("/admin/coupons", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 };

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Box, ChatDotRound, Clock, Goods, List, Shop } from "@element-plus/icons-vue";
+import { Box, ChatDotRound, Clock, Goods, List, Shop, Ticket } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
 
@@ -57,6 +57,10 @@ function logout(): void {
           <el-menu-item index="config-slots" :route="{ name: 'config-slots' }">
             <el-icon><Clock /></el-icon>
             <span>时段配置</span>
+          </el-menu-item>
+          <el-menu-item index="coupons" :route="{ name: 'coupons' }">
+            <el-icon><Ticket /></el-icon>
+            <span>优惠券</span>
           </el-menu-item>
         </template>
       </el-menu>

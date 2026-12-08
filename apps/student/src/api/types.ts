@@ -66,6 +66,7 @@ export interface Quote {
   total_cents: number;
   quote_token: string;
   expires_in: number;
+  coupon_code: string | null;
 }
 
 export interface OrderItemInput {
@@ -81,6 +82,7 @@ export interface OrderPayload {
   return_slot_id: number | null;
   remark: string | null;
   quote_token: string;
+  coupon_code: string | null;
 }
 
 export interface Order {
@@ -90,6 +92,7 @@ export interface Order {
   store_id: number;
   subtotal_cents: number;
   delivery_fee_cents: number;
+  discount_cents: number;
   total_cents: number;
   pay_status: string;
   pickup_slot_id: number | null;
