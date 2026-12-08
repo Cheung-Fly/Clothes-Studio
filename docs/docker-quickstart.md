@@ -131,3 +131,27 @@ docker compose -f deploy/prod/docker-compose.yml --env-file deploy/prod/.env dow
 | `pgdata` | 业务数据 | `down -v` 会清空 |
 | `redisdata` | Redis AOF | 可清 |
 | `media` | 门口照片 | `down -v` 会清空 |
+
+## 9. 离线重建（registry 不可达时）
+
+若 Docker Hub 无法访问、但本机已有上一版镜像，可用「层叠」方式只替换代码与静态资源：
+
+```powershell
+docker build -f deploy/offline/Dockerfile.api -t campus-laundry-prod-api:latest .
+
+npm run build:student
+$env:ADMIN_BASE = "/admin/"
+npm run build:admin
+New-Item -ItemType Directory -Force .tmp/web-context | Out-Null
+Copy-Item apps/student/dist .tmp/web-context/student -Recurse
+Copy-Item apps/admin/dist .tmp/web-context/admin -Recurse
+docker build -f deploy/offline/Dockerfile.web -t campus-laundry-prod-web:latest .tmp/web-context
+
+docker compose -f deploy/prod/docker-compose.yml --env-file deploy/prod/.env up -d
+```
+
+注意：
+
+- 离线镜像以旧镜像为底座，只替换 `app/`、`alembic/`、`scripts/` 与静态资源；
+- **若新增了 Python / Node 依赖，必须恢复 registry 访问并使用正常 `docker compose build`**；
+- 该方式适合临时验证，不作为正式发布流程。

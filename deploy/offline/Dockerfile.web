@@ -1,0 +1,11 @@
+# Offline web image: copy locally built static assets into the existing nginx image.
+# The build context must contain `student/` and `admin/` (copied from apps/*/dist).
+# Build:
+#   mkdir .tmp/web-context
+#   cp -r apps/student/dist .tmp/web-context/student
+#   cp -r apps/admin/dist   .tmp/web-context/admin
+#   docker build -f deploy/offline/Dockerfile.web -t campus-laundry-prod-web:latest .tmp/web-context
+FROM campus-laundry-prod-web:latest
+
+COPY student /usr/share/nginx/html/student
+COPY admin /usr/share/nginx/html/admin
