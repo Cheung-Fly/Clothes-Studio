@@ -65,6 +65,7 @@ $env:PYTHONPATH = "."
 | POST | `/api/v1/orders/{order_no}/door-photo` | 上传门口照片 |
 | GET | `/api/v1/orders/{order_no}/door-photo` | 读取门口照片（鉴权） |
 | POST | `/api/v1/orders/{order_no}/review` | 订单评价（完成且一次） |
+| GET | `/api/v1/orders/{order_no}/payments` | 支付流水 |
 | GET | `/api/v1/notifications` | 站内信列表 + 未读数 |
 | POST | `/api/v1/notifications/read-all` | 全部已读 |
 
@@ -86,6 +87,9 @@ $env:PYTHONPATH = "."
 | GET/POST | `/api/v1/admin/stores/{id}/services` | 服务项列表 / 新建 |
 | PATCH | `/api/v1/admin/services/{id}` | 修改服务项 |
 | GET/PUT | `/api/v1/admin/stores/{id}/slots` | 查看 / upsert 时段容量 |
+| GET/POST | `/api/v1/admin/coupons` | 优惠券列表 / 新建 |
+| GET | `/api/v1/admin/reports/summary` | 经营报表汇总 |
+| GET | `/api/v1/admin/reports/orders.csv` | 订单明细 CSV |
 
 ## 分层
 

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,7 +27,9 @@ from app.schemas.admin import (
     StoreUpdate,
 )
 from app.schemas.coupon import CouponCreate, CouponOut
+from app.schemas.report import ReportSummary
 from app.services.admin_catalog import AdminCatalogService
+from app.services.reports import ReportService
 
 router = APIRouter(
     prefix="/admin",
@@ -222,3 +224,37 @@ async def create_coupon(
     session.add(coupon)
     await session.commit()
     return _coupon_out(coupon)
+
+
+def _range(from_date: date | None, to_date: date | None) -> tuple[date, date]:
+    end = to_date or date.today()
+    start = from_date or end - timedelta(days=6)
+    return start, end
+
+
+@router.get("/reports/summary", response_model=ReportSummary)
+async def report_summary(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+) -> ReportSummary:
+    start, end = _range(from_date, to_date)
+    return await ReportService(session).summary(principal, start, end)
+
+
+@router.get("/reports/orders.csv")
+async def report_orders_csv(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+) -> Response:
+    start, end = _range(from_date, to_date)
+    content = await ReportService(session).orders_csv(principal, start, end)
+    filename = f"orders-{start.isoformat()}-{end.isoformat()}.csv"
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
