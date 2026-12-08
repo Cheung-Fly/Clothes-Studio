@@ -16,6 +16,7 @@ class QuoteRequest(BaseModel):
     store_id: int = Field(gt=0)
     delivery_mode: DeliveryMode
     items: list[QuoteItemIn] = Field(min_length=1, max_length=20)
+    coupon_code: str | None = Field(default=None, max_length=32)
 
 
 class QuoteLineOut(BaseModel):
@@ -37,6 +38,7 @@ class QuoteResponse(BaseModel):
     total_cents: int
     quote_token: str
     expires_in: int
+    coupon_code: str | None = None
 
 
 class OrderCreateRequest(BaseModel):
@@ -47,6 +49,7 @@ class OrderCreateRequest(BaseModel):
     return_slot_id: int | None = Field(default=None, gt=0)
     remark: str | None = Field(default=None, max_length=200)
     quote_token: str = Field(min_length=1)
+    coupon_code: str | None = Field(default=None, max_length=32)
 
 
 class OrderOut(BaseModel):
@@ -56,6 +59,7 @@ class OrderOut(BaseModel):
     store_id: int
     subtotal_cents: int
     delivery_fee_cents: int
+    discount_cents: int = 0
     total_cents: int
     pay_status: str
     pickup_slot_id: int | None

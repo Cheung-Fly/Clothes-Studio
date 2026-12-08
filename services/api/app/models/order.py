@@ -38,6 +38,7 @@ class Order(IdMixin, TimestampMixin, Base):
 
     subtotal_cents: Mapped[int] = mapped_column(Integer)
     delivery_fee_cents: Mapped[int] = mapped_column(Integer, default=0)
+    discount_cents: Mapped[int] = mapped_column(Integer, default=0)
     total_cents: Mapped[int] = mapped_column(Integer)
     pay_status: Mapped[str] = mapped_column(String(16), default="UNPAID")
     remark: Mapped[str | None] = mapped_column(String(255), nullable=True)

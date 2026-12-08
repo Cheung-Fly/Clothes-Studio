@@ -20,9 +20,11 @@ from app.schemas.order import (
     QuoteRequest,
     QuoteResponse,
 )
+from app.schemas.payment import PaymentOut
 from app.schemas.review import ReviewCreate, ReviewOut
 from app.services.door_photo import resolve_photo_path, save_door_photo
 from app.services.orders import OrderService, to_out
+from app.services.payments import PaymentService
 from app.services.reviews import ReviewService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -133,3 +135,26 @@ async def create_review(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> ReviewOut:
     return await ReviewService(session).create(principal, order_no, payload)
+
+
+@router.get("/{order_no}/payments", response_model=list[PaymentOut])
+async def list_order_payments(
+    order_no: str,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> list[PaymentOut]:
+    order = await OrderService(session, settings).get(principal, order_no)
+    payments = await PaymentService(session).list_for_order(order.id)
+    return [
+        PaymentOut(
+            id=payment.id,
+            order_id=payment.order_id,
+            channel=payment.channel,
+            trade_no=payment.trade_no,
+            amount_cents=payment.amount_cents,
+            status=payment.status,
+            created_at=payment.created_at,
+        )
+        for payment in payments
+    ]

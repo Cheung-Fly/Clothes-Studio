@@ -33,7 +33,9 @@ from app.schemas.order import (
     QuoteRequest,
     QuoteResponse,
 )
+from app.services.coupons import CouponService
 from app.services.notifications import notify_order_status, notify_staff_new_order
+from app.services.payments import PaymentService
 from app.services.quote import QUOTE_TTL_SECONDS, sign_quote, verify_quote
 
 
@@ -50,6 +52,7 @@ def to_out(order: Order) -> OrderOut:
         store_id=order.store_id,
         subtotal_cents=order.subtotal_cents,
         delivery_fee_cents=order.delivery_fee_cents,
+        discount_cents=order.discount_cents,
         total_cents=order.total_cents,
         pay_status=order.pay_status,
         pickup_slot_id=order.pickup_slot_id,
@@ -72,7 +75,19 @@ class OrderService:
     async def quote(self, principal: Principal, request: QuoteRequest) -> QuoteResponse:
         store = await self._get_store(request.store_id, principal)
         services = await self._load_services(request.store_id, request.items)
-        lines, result = self._price(store, request.items, request.delivery_mode, services)
+        _, base = self._price(store, request.items, request.delivery_mode, services)
+
+        discount = Money.zero()
+        coupon_code: str | None = None
+        if request.coupon_code:
+            coupon, discount = await CouponService(self._session).validate(
+                request.coupon_code, base.subtotal.cents
+            )
+            coupon_code = coupon.code
+
+        lines, result = self._price(
+            store, request.items, request.delivery_mode, services, discount=discount
+        )
 
         token = sign_quote(
             {
@@ -81,6 +96,7 @@ class OrderService:
                 "m": request.delivery_mode.value,
                 "i": sorted([[item.service_id, item.quantity] for item in request.items]),
                 "t": result.total.cents,
+                "c": coupon_code,
             },
             self._settings,
         )
@@ -94,6 +110,7 @@ class OrderService:
             total_cents=result.total.cents,
             quote_token=token,
             expires_in=QUOTE_TTL_SECONDS,
+            coupon_code=coupon_code,
         )
 
     # ---------- create ----------
@@ -114,7 +131,18 @@ class OrderService:
 
         store = await self._get_store(request.store_id, principal)
         services = await self._load_services(request.store_id, request.items)
-        _, result = self._price(store, request.items, request.delivery_mode, services)
+        _, base = self._price(store, request.items, request.delivery_mode, services)
+
+        coupon = None
+        discount = Money.zero()
+        if request.coupon_code:
+            coupon, discount = await CouponService(self._session).validate(
+                request.coupon_code, base.subtotal.cents
+            )
+
+        _, result = self._price(
+            store, request.items, request.delivery_mode, services, discount=discount
+        )
         if result.total.cents != payload.get("t"):
             raise DomainError(ErrorCode.QUOTE_EXPIRED, "价格已变化，请重新试算")
 
@@ -131,6 +159,7 @@ class OrderService:
             return_slot_id=request.return_slot_id,
             subtotal_cents=result.subtotal.cents,
             delivery_fee_cents=result.delivery_fee.cents,
+            discount_cents=result.discount.cents,
             total_cents=result.total.cents,
             pay_status="UNPAID",
             remark=request.remark,
@@ -165,6 +194,8 @@ class OrderService:
                     operator_id=principal.user_id,
                 )
             )
+            if coupon is not None:
+                await CouponService(self._session).mark_used(coupon.id, principal.user_id, order.id)
             await self._session.commit()
         except IntegrityError as exc:
             await self._session.rollback()
@@ -238,6 +269,8 @@ class OrderService:
 
         await self._release_slot(order.pickup_slot_id)
         await self._release_slot(order.return_slot_id)
+        if order.discount_cents > 0:
+            await CouponService(self._session).release_for_order(order.id)
         self._session.add(
             OrderStatusLog(
                 order_id=order.id,
@@ -280,6 +313,7 @@ class OrderService:
         )
         notify_order_status(self._session, order, target.value)
         await notify_staff_new_order(self._session, order)
+        PaymentService(self._session).record_paid(order)
         await self._session.commit()
         order.status = target.value
         order.pay_status = "PAID"
@@ -313,6 +347,7 @@ class OrderService:
         items: list[QuoteItemIn],
         delivery_mode: DeliveryMode,
         services: dict[int, ServiceItem],
+        discount: Money | None = None,
     ) -> tuple[list[QuoteLineOut], Quote]:
         line_items: list[LineItem] = []
         lines: list[QuoteLineOut] = []
@@ -344,7 +379,7 @@ class OrderService:
             pickup_fee=Money(store.pickup_fee_cents),
             return_fee=Money(store.return_fee_cents),
         )
-        result = compute_quote(line_items, delivery_mode, fees)
+        result = compute_quote(line_items, delivery_mode, fees, discount=discount or Money.zero())
         return lines, result
 
     def _assert_quote_matches(
@@ -359,6 +394,11 @@ class OrderService:
         requested = sorted([[item.service_id, item.quantity] for item in request.items])
         if payload.get("i") != requested:
             raise DomainError(ErrorCode.QUOTE_EXPIRED, "服务项已变化，请重新试算")
+
+        token_coupon = payload.get("c")
+        requested_coupon = (request.coupon_code or "").strip().upper() or None
+        if token_coupon != requested_coupon:
+            raise DomainError(ErrorCode.QUOTE_EXPIRED, "优惠券已变化，请重新试算")
 
     async def _reserve_slot(self, slot_id: int, store_id: int, leg: str) -> None:
         result = await self._session.execute(

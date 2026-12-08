@@ -4,14 +4,17 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_principal, require_roles
 from app.core.config import Settings
 from app.core.db import get_session
 from app.core.deps import get_app_settings
+from app.core.errors import DomainError, ErrorCode
 from app.domain.identity import Principal, Role
 from app.models.catalog import ServiceItem, SlotCapacity
+from app.models.coupon import Coupon
 from app.models.org import Store
 from app.schemas.admin import (
     ServiceAdminOut,
@@ -23,6 +26,7 @@ from app.schemas.admin import (
     StoreCreate,
     StoreUpdate,
 )
+from app.schemas.coupon import CouponCreate, CouponOut
 from app.services.admin_catalog import AdminCatalogService
 
 router = APIRouter(
@@ -163,3 +167,58 @@ async def upsert_slot(
 ) -> SlotAdminOut:
     slot = await _service(session, settings).upsert_slot(principal, store_id, payload)
     return _slot_out(slot)
+
+
+def _coupon_out(coupon: Coupon) -> CouponOut:
+    return CouponOut(
+        id=coupon.id,
+        code=coupon.code,
+        name=coupon.name,
+        type=coupon.type,
+        value=coupon.value,
+        min_order_cents=coupon.min_order_cents,
+        valid_from=coupon.valid_from,
+        valid_to=coupon.valid_to,
+        status=coupon.status,
+        used_at=coupon.used_at,
+    )
+
+
+@router.get("/coupons", response_model=list[CouponOut])
+async def list_coupons(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[CouponOut]:
+    statement = select(Coupon).order_by(Coupon.id.desc()).limit(100)
+    coupons = (await session.execute(statement)).scalars()
+    return [_coupon_out(coupon) for coupon in coupons]
+
+
+@router.post("/coupons", response_model=CouponOut, status_code=status.HTTP_201_CREATED)
+async def create_coupon(
+    payload: CouponCreate,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CouponOut:
+    if payload.valid_to <= payload.valid_from:
+        raise DomainError(ErrorCode.INVALID_PARAM, "结束时间必须晚于开始时间")
+    if payload.type == "PERCENT" and not 1 <= payload.value <= 100:
+        raise DomainError(ErrorCode.INVALID_PARAM, "折扣比例必须在 1-100 之间")
+
+    code = payload.code.strip().upper()
+    existing = (
+        await session.execute(select(Coupon).where(Coupon.code == code))
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise DomainError(ErrorCode.STATE_CONFLICT, "优惠券码已存在")
+
+    coupon = Coupon(
+        code=code,
+        name=payload.name,
+        type=payload.type,
+        value=payload.value,
+        min_order_cents=payload.min_order_cents,
+        valid_from=payload.valid_from,
+        valid_to=payload.valid_to,
+    )
+    session.add(coupon)
+    await session.commit()
+    return _coupon_out(coupon)
