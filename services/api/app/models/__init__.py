@@ -7,12 +7,14 @@ from app.models.order import Order, OrderItem, OrderStatusLog
 from app.models.org import Building, Campus, Store, StoreBuilding
 from app.models.payment import Payment
 from app.models.refund import Refund
+from app.models.tidy import MerchantProfile, TidyMessage, TidyTask
 
 __all__ = [
     "Base",
     "Building",
     "Campus",
     "Coupon",
+    "MerchantProfile",
     "Notification",
     "Order",
     "OrderItem",
@@ -27,6 +29,8 @@ __all__ = [
     "Store",
     "StoreBuilding",
     "StudentProfile",
+    "TidyMessage",
+    "TidyTask",
     "TimeSlot",
     "User",
 ]

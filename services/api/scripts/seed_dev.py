@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, time
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -21,6 +22,7 @@ from app.core.security import hash_password
 from app.models import (
     Building,
     Campus,
+    MerchantProfile,
     ServiceItem,
     SlotCapacity,
     StaffProfile,
@@ -37,9 +39,19 @@ DEMO_PHONE = "13800001234"
 async def _get_or_create_campus(session, name: str, code: str) -> Campus:
     campus = (await session.execute(select(Campus).where(Campus.code == code))).scalar_one_or_none()
     if campus is None:
-        campus = Campus(code=code, name=name)
-        session.add(campus)
-        await session.flush()
+        legacy = (
+            await session.execute(select(Campus).where(Campus.code == "MAIN"))
+        ).scalar_one_or_none()
+        if legacy is not None:
+            legacy.code = code
+            legacy.name = name
+            campus = legacy
+        else:
+            campus = Campus(code=code, name=name)
+            session.add(campus)
+            await session.flush()
+    elif campus.name != name:
+        campus.name = name
     return campus
 
 
@@ -132,8 +144,10 @@ async def main() -> None:
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
     async with factory() as session:
-        campus = await _get_or_create_campus(session, "主校区", "MAIN")
+        campus = await _get_or_create_campus(session, "成都东软学院", "NEUSOFT_CD")
         building = await _get_or_create_building(session, campus.id, "1 号楼")
+        for dorm in ("学生公寓A栋", "学生公寓B栋", "学生公寓C栋"):
+            await _get_or_create_building(session, campus.id, dorm)
 
         store = (
             await session.execute(
@@ -237,6 +251,55 @@ async def main() -> None:
         ).scalar_one_or_none()
         if existing_staff is None:
             session.add(StaffProfile(user_id=staff.id, store_id=store.id))
+
+        merchant_user = await _get_or_create_user(
+            session,
+            campus_id=campus.id,
+            role="MERCHANT",
+            login_name="merchant01",
+            password_hash=hash_password(DEMO_PASSWORD),
+            display_name="洁净家政",
+        )
+        pending_user = await _get_or_create_user(
+            session,
+            campus_id=campus.id,
+            role="STUDENT",
+            login_name="merchant02",
+            password_hash=hash_password(DEMO_PASSWORD),
+            display_name="阳光整理",
+        )
+
+        license_dir = Path(settings.media_root) / "merchants" / "demo"
+        license_dir.mkdir(parents=True, exist_ok=True)
+        demo_license = license_dir / "license_merchant01.png"
+        if not demo_license.exists():
+            demo_license.write_bytes(b"\x89PNG\r\n\x1a\n" + b"demo-license")
+        license_rel = "merchants/demo/license_merchant01.png"
+
+        for user, business, status in (
+            (merchant_user, "洁净家政", "APPROVED"),
+            (pending_user, "阳光整理", "PENDING"),
+        ):
+            profile = (
+                await session.execute(
+                    select(MerchantProfile).where(MerchantProfile.user_id == user.id)
+                )
+            ).scalar_one_or_none()
+            if profile is None:
+                session.add(
+                    MerchantProfile(
+                        user_id=user.id,
+                        campus_id=campus.id,
+                        business_name=business,
+                        contact_name=user.display_name,
+                        contact_phone=DEMO_PHONE,
+                        license_no="91510100DEMO",
+                        license_path=license_rel,
+                        description="宿舍内务整理、收纳与清洁",
+                        base_price_cents=3000,
+                        status=status,
+                    )
+                )
 
         await session.commit()
 

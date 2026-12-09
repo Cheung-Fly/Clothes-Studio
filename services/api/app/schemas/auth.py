@@ -26,3 +26,4 @@ class MeResponse(BaseModel):
     campus_id: int
     store_id: int | None = None
     phone_masked: str | None = None
+    merchant_status: str | None = None
