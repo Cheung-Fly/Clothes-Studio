@@ -29,6 +29,18 @@ class MerchantProfile(IdMixin, TimestampMixin, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class MerchantService(IdMixin, TimestampMixin, Base):
+    """商家服务套餐：学生直选商家时可按套餐下单。"""
+
+    __tablename__ = "merchant_services"
+
+    merchant_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    price_cents: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="ACTIVE", index=True)
+
+
 class TidyTask(IdMixin, TimestampMixin, Base):
     """宿舍内务整理需求单：校园接单广场 / 直选商家。"""
 
@@ -53,10 +65,41 @@ class TidyTask(IdMixin, TimestampMixin, Base):
     )
     room: Mapped[str | None] = mapped_column(String(32), nullable=True)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    merchant_service_id: Mapped[int | None] = mapped_column(
+        ForeignKey("merchant_services.id"), nullable=True
+    )
+    service_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="PUBLISHED", index=True)
     pay_status: Mapped[str] = mapped_column(String(16), default="UNPAID")
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TidyPayment(IdMixin, TimestampMixin, Base):
+    """内务订单托管流水（Mock 渠道）。"""
+
+    __tablename__ = "tidy_payments"
+
+    task_id: Mapped[int] = mapped_column(ForeignKey("tidy_tasks.id"), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(16), default="MOCK")
+    trade_no: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="PAID", index=True)
+
+
+class TidyReview(IdMixin, TimestampMixin, Base):
+    __tablename__ = "tidy_reviews"
+
+    task_id: Mapped[int] = mapped_column(ForeignKey("tidy_tasks.id"), unique=True, index=True)
+    task_no: Mapped[str] = mapped_column(String(32), index=True)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    taker_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    tags: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    content: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class TidyMessage(IdMixin, TimestampMixin, Base):

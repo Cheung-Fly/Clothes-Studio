@@ -11,12 +11,19 @@ from app.api.deps import get_current_principal
 from app.core.config import Settings
 from app.core.db import get_session
 from app.core.deps import get_app_settings
-from app.domain.identity import Principal
+from app.core.errors import DomainError, ErrorCode
+from app.domain.identity import Principal, Role
 from app.schemas.tidy import (
     MerchantApplyOut,
     MerchantPublicOut,
+    MerchantServiceCreate,
+    MerchantServiceOut,
+    MerchantServiceUpdate,
     TidyMessageCreate,
     TidyMessageOut,
+    TidyPaymentOut,
+    TidyReviewCreate,
+    TidyReviewOut,
     TidyTaskCreate,
     TidyTaskListResponse,
     TidyTaskOut,
@@ -34,6 +41,50 @@ async def list_merchants(
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> list[MerchantPublicOut]:
     return await TidyService(session, settings).approved_merchants(principal)
+
+
+@router.get("/merchants/{merchant_user_id}/services", response_model=list[MerchantServiceOut])
+async def merchant_services(
+    merchant_user_id: int,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> list[MerchantServiceOut]:
+    if principal.role not in (Role.STUDENT, Role.MERCHANT, Role.ADMIN):
+        raise DomainError(ErrorCode.FORBIDDEN, "无权查看服务套餐")
+    return await TidyService(session, settings).merchant_services(merchant_user_id)
+
+
+@router.get("/merchant/services", response_model=list[MerchantServiceOut])
+async def own_services(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> list[MerchantServiceOut]:
+    return await TidyService(session, settings).own_services(principal)
+
+
+@router.post(
+    "/merchant/services", response_model=MerchantServiceOut, status_code=status.HTTP_201_CREATED
+)
+async def create_service(
+    payload: MerchantServiceCreate,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> MerchantServiceOut:
+    return await TidyService(session, settings).create_service(principal, payload)
+
+
+@router.patch("/merchant/services/{service_id}", response_model=MerchantServiceOut)
+async def update_service(
+    service_id: int,
+    payload: MerchantServiceUpdate,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> MerchantServiceOut:
+    return await TidyService(session, settings).update_service(principal, service_id, payload)
 
 
 @router.post(
@@ -162,6 +213,49 @@ async def send_message(
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> TidyMessageOut:
     return await TidyService(session, settings).send_message(principal, task_no, payload.content)
+
+
+@router.post("/tasks/{task_no}/pay", response_model=TidyPaymentOut)
+async def pay_task(
+    task_no: str,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> TidyPaymentOut:
+    return await TidyService(session, settings).pay(principal, task_no)
+
+
+@router.get("/tasks/{task_no}/payment", response_model=TidyPaymentOut | None)
+async def task_payment(
+    task_no: str,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> TidyPaymentOut | None:
+    return await TidyService(session, settings).payment(principal, task_no)
+
+
+@router.post(
+    "/tasks/{task_no}/review", response_model=TidyReviewOut, status_code=status.HTTP_201_CREATED
+)
+async def review_task(
+    task_no: str,
+    payload: TidyReviewCreate,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> TidyReviewOut:
+    return await TidyService(session, settings).review(principal, task_no, payload)
+
+
+@router.get("/tasks/{task_no}/review", response_model=TidyReviewOut | None)
+async def task_review(
+    task_no: str,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> TidyReviewOut | None:
+    return await TidyService(session, settings).task_review(principal, task_no)
 
 
 @router.post("/tasks/{task_no}/{action}", response_model=TidyTaskOut)

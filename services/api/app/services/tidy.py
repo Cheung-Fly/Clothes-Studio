@@ -4,7 +4,7 @@ import secrets
 from datetime import UTC, datetime
 
 from fastapi import UploadFile
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -13,12 +13,25 @@ from app.domain.identity import Principal, Role
 from app.domain.tidy.status import TidyAction, TidyStatus, next_status
 from app.models.identity import User
 from app.models.org import Building, Campus
-from app.models.tidy import MerchantProfile, TidyMessage, TidyTask
+from app.models.tidy import (
+    MerchantProfile,
+    MerchantService,
+    TidyMessage,
+    TidyPayment,
+    TidyReview,
+    TidyTask,
+)
 from app.schemas.tidy import (
     CampusOut,
     MerchantApplyOut,
     MerchantPublicOut,
+    MerchantServiceCreate,
+    MerchantServiceOut,
+    MerchantServiceUpdate,
     TidyMessageOut,
+    TidyPaymentOut,
+    TidyReviewCreate,
+    TidyReviewOut,
     TidyTaskCreate,
     TidyTaskOut,
 )
@@ -71,6 +84,21 @@ class TidyService:
         source = "PLAZA"
         taker_user_id: int | None = None
         accepted_at: datetime | None = None
+        service_name: str | None = None
+        amount_cents = payload.amount_cents
+
+        if payload.merchant_service_id is not None:
+            if payload.merchant_user_id is None:
+                raise DomainError(ErrorCode.INVALID_PARAM, "选择套餐时需要指定商家")
+            service = await self._session.get(MerchantService, payload.merchant_service_id)
+            if (
+                service is None
+                or service.merchant_user_id != payload.merchant_user_id
+                or service.status != "ACTIVE"
+            ):
+                raise DomainError(ErrorCode.INVALID_PARAM, "服务套餐不可用")
+            amount_cents = service.price_cents
+            service_name = service.name
 
         if payload.merchant_user_id is not None:
             merchant = await self._approved_merchant(payload.merchant_user_id)
@@ -90,10 +118,12 @@ class TidyService:
             title=payload.title.strip(),
             description=payload.description.strip(),
             requirements=(payload.requirements or "").strip() or None,
-            amount_cents=payload.amount_cents,
+            amount_cents=amount_cents,
             building_id=payload.building_id,
             room=(payload.room or "").strip() or None,
             scheduled_at=payload.scheduled_at,
+            merchant_service_id=payload.merchant_service_id,
+            service_name=service_name,
             status=status.value,
             accepted_at=accepted_at,
         )
@@ -188,6 +218,39 @@ class TidyService:
         task.taker_user_id = principal.user_id
         return await self._out(task, principal)
 
+    async def pay(self, principal: Principal, task_no: str) -> TidyPaymentOut:
+        task = await self._load(task_no, for_update=True)
+        if task.campus_id != principal.campus_id:
+            raise DomainError(ErrorCode.NOT_FOUND, "需求不存在")
+        if task.publisher_id != principal.user_id:
+            raise DomainError(ErrorCode.FORBIDDEN, "只有发布人可以支付")
+        if task.pay_status == "PAID":
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该需求已支付")
+        if task.status not in (TidyStatus.PUBLISHED.value, TidyStatus.ACCEPTED.value):
+            raise DomainError(ErrorCode.STATE_CONFLICT, "当前状态不可支付")
+
+        payment = TidyPayment(
+            task_id=task.id,
+            user_id=principal.user_id,
+            channel="MOCK",
+            trade_no=f"TDPAY{datetime.now(UTC):%Y%m%d%H%M%S}{secrets.token_hex(3).upper()}",
+            amount_cents=task.amount_cents,
+            status="PAID",
+        )
+        self._session.add(payment)
+        task.pay_status = "PAID"
+        task.paid_at = datetime.now(UTC)
+        await self._session.commit()
+        return self._payment_out(payment)
+
+    async def payment(self, principal: Principal, task_no: str) -> TidyPaymentOut | None:
+        task = await self._load(task_no)
+        is_participant = principal.user_id in (task.publisher_id, task.taker_user_id)
+        if not is_participant and principal.role is not Role.ADMIN:
+            raise DomainError(ErrorCode.FORBIDDEN, "无权查看支付信息")
+        payment = await self._payment_for(task.id)
+        return self._payment_out(payment) if payment is not None else None
+
     async def transition(
         self, principal: Principal, task_no: str, action: TidyAction
     ) -> TidyTaskOut:
@@ -204,10 +267,19 @@ class TidyService:
         elif action is TidyAction.CANCEL and task.publisher_id != principal.user_id:
             raise DomainError(ErrorCode.FORBIDDEN, "只有发布人可以取消")
 
+        if action is TidyAction.START and task.pay_status != "PAID":
+            raise DomainError(ErrorCode.STATE_CONFLICT, "发布人尚未支付托管，暂不能开始")
+
         target = next_status(TidyStatus(task.status), action)
         values: dict[str, object] = {"status": target.value}
         if target is TidyStatus.COMPLETED:
             values["completed_at"] = datetime.now(UTC)
+            values["settled_at"] = datetime.now(UTC)
+        if action is TidyAction.CANCEL and task.pay_status == "PAID":
+            payment = await self._payment_for(task.id)
+            if payment is not None:
+                payment.status = "REFUNDED"
+            task.pay_status = "REFUNDED"
         result = await self._session.execute(
             update(TidyTask)
             .where(TidyTask.id == task.id, TidyTask.status == task.status)
@@ -264,6 +336,106 @@ class TidyService:
                 )
             )
         return result
+
+    # ---------- reviews ----------
+
+    async def review(
+        self, principal: Principal, task_no: str, payload: TidyReviewCreate
+    ) -> TidyReviewOut:
+        task = await self._load(task_no)
+        if task.publisher_id != principal.user_id:
+            raise DomainError(ErrorCode.FORBIDDEN, "只有发布人可以评价")
+        if task.status != TidyStatus.COMPLETED.value:
+            raise DomainError(ErrorCode.STATE_CONFLICT, "订单完成后才能评价")
+        existing = (
+            await self._session.execute(select(TidyReview).where(TidyReview.task_id == task.id))
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该订单已评价")
+        if task.taker_user_id is None:
+            raise DomainError(ErrorCode.STATE_CONFLICT, "该订单没有接单人")
+
+        review = TidyReview(
+            task_id=task.id,
+            task_no=task.task_no,
+            reviewer_id=principal.user_id,
+            taker_user_id=task.taker_user_id,
+            rating=payload.rating,
+            tags=",".join(payload.tags) or None,
+            content=payload.content,
+        )
+        self._session.add(review)
+        await self._session.commit()
+        return self._review_out(review)
+
+    async def task_review(self, principal: Principal, task_no: str) -> TidyReviewOut | None:
+        task = await self._load(task_no)
+        is_participant = principal.user_id in (task.publisher_id, task.taker_user_id)
+        if not is_participant and principal.role is not Role.ADMIN:
+            raise DomainError(ErrorCode.FORBIDDEN, "无权查看评价")
+        review = (
+            await self._session.execute(select(TidyReview).where(TidyReview.task_id == task.id))
+        ).scalar_one_or_none()
+        return self._review_out(review) if review is not None else None
+
+    # ---------- merchant services ----------
+
+    async def own_services(self, principal: Principal) -> list[MerchantServiceOut]:
+        merchant = await self._my_merchant(principal)
+        if merchant.status != "APPROVED":
+            raise DomainError(ErrorCode.FORBIDDEN, "商家资质尚未审核通过")
+        statement = (
+            select(MerchantService)
+            .where(MerchantService.merchant_user_id == principal.user_id)
+            .order_by(MerchantService.id.desc())
+        )
+        rows = (await self._session.execute(statement)).scalars()
+        return [self._service_out(row) for row in rows]
+
+    async def create_service(
+        self, principal: Principal, payload: MerchantServiceCreate
+    ) -> MerchantServiceOut:
+        merchant = await self._my_merchant(principal)
+        if merchant.status != "APPROVED":
+            raise DomainError(ErrorCode.FORBIDDEN, "商家资质尚未审核通过")
+        service = MerchantService(
+            merchant_user_id=principal.user_id,
+            name=payload.name.strip(),
+            description=(payload.description or "").strip() or None,
+            price_cents=payload.price_cents,
+        )
+        self._session.add(service)
+        await self._session.commit()
+        return self._service_out(service)
+
+    async def update_service(
+        self, principal: Principal, service_id: int, payload: MerchantServiceUpdate
+    ) -> MerchantServiceOut:
+        service = await self._session.get(MerchantService, service_id)
+        if service is None or service.merchant_user_id != principal.user_id:
+            raise DomainError(ErrorCode.NOT_FOUND, "服务套餐不存在")
+        if payload.name is not None:
+            service.name = payload.name.strip()
+        if payload.description is not None:
+            service.description = payload.description.strip() or None
+        if payload.price_cents is not None:
+            service.price_cents = payload.price_cents
+        if payload.status is not None:
+            service.status = payload.status
+        await self._session.commit()
+        return self._service_out(service)
+
+    async def merchant_services(self, merchant_user_id: int) -> list[MerchantServiceOut]:
+        statement = (
+            select(MerchantService)
+            .where(
+                MerchantService.merchant_user_id == merchant_user_id,
+                MerchantService.status == "ACTIVE",
+            )
+            .order_by(MerchantService.price_cents)
+        )
+        rows = (await self._session.execute(statement)).scalars()
+        return [self._service_out(row) for row in rows]
 
     # ---------- merchants ----------
 
@@ -347,7 +519,23 @@ class TidyService:
             .order_by(MerchantProfile.base_price_cents)
             .limit(50)
         )
-        rows = (await self._session.execute(statement)).scalars()
+        rows = list((await self._session.execute(statement)).scalars())
+        ids = [row.user_id for row in rows]
+        ratings: dict[int, tuple[float, int]] = {}
+        if ids:
+            stats = (
+                await self._session.execute(
+                    select(
+                        TidyReview.taker_user_id,
+                        func.avg(TidyReview.rating),
+                        func.count(),
+                    )
+                    .where(TidyReview.taker_user_id.in_(ids))
+                    .group_by(TidyReview.taker_user_id)
+                )
+            ).all()
+            for user_id, avg, count in stats:
+                ratings[user_id] = (round(float(avg), 2), int(count))
         return [
             MerchantPublicOut(
                 user_id=row.user_id,
@@ -355,6 +543,8 @@ class TidyService:
                 description=row.description,
                 base_price_cents=row.base_price_cents,
                 contact_name=row.contact_name,
+                rating_avg=ratings.get(row.user_id, (None, 0))[0],
+                rating_count=ratings.get(row.user_id, (None, 0))[1],
             )
             for row in rows
         ]
@@ -456,6 +646,9 @@ class TidyService:
             and not is_publisher
             and principal.role in (Role.STUDENT, Role.MERCHANT)
         )
+        reviewed = (
+            await self._session.execute(select(TidyReview.id).where(TidyReview.task_id == task.id))
+        ).scalar_one_or_none() is not None
         return TidyTaskOut(
             task_no=task.task_no,
             title=task.title,
@@ -479,6 +672,15 @@ class TidyService:
             is_taker=is_taker,
             can_accept=can_accept,
             can_chat=task.status != TidyStatus.PUBLISHED.value and (is_publisher or is_taker),
+            pay_status=task.pay_status,
+            paid_at=task.paid_at,
+            settled_at=task.settled_at,
+            service_name=task.service_name,
+            reviewed=reviewed,
+            can_pay=is_publisher
+            and task.pay_status == "UNPAID"
+            and task.status in (TidyStatus.PUBLISHED.value, TidyStatus.ACCEPTED.value),
+            can_review=is_publisher and task.status == TidyStatus.COMPLETED.value and not reviewed,
         )
 
     def _assert_participant(self, task: TidyTask, principal: Principal) -> None:
@@ -500,4 +702,37 @@ class TidyService:
             status=merchant.status,
             review_note=merchant.review_note,
             created_at=merchant.created_at,
+        )
+
+    async def _payment_for(self, task_id: int) -> TidyPayment | None:
+        return (
+            await self._session.execute(select(TidyPayment).where(TidyPayment.task_id == task_id))
+        ).scalar_one_or_none()
+
+    def _payment_out(self, payment: TidyPayment) -> TidyPaymentOut:
+        return TidyPaymentOut(
+            trade_no=payment.trade_no,
+            channel=payment.channel,
+            amount_cents=payment.amount_cents,
+            status=payment.status,
+            created_at=payment.created_at,
+        )
+
+    def _review_out(self, review: TidyReview) -> TidyReviewOut:
+        return TidyReviewOut(
+            id=review.id,
+            task_no=review.task_no,
+            rating=review.rating,
+            tags=[tag for tag in (review.tags or "").split(",") if tag],
+            content=review.content,
+            created_at=review.created_at,
+        )
+
+    def _service_out(self, service: MerchantService) -> MerchantServiceOut:
+        return MerchantServiceOut(
+            id=service.id,
+            name=service.name,
+            description=service.description,
+            price_cents=service.price_cents,
+            status=service.status,
         )
