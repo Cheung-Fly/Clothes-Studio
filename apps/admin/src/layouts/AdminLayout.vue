@@ -6,6 +6,7 @@ import {
   DataLine,
   Goods,
   List,
+  Money,
   Shop,
   Ticket,
 } from "@element-plus/icons-vue";
@@ -74,6 +75,10 @@ function logout(): void {
           <el-menu-item index="reports" :route="{ name: 'reports' }">
             <el-icon><DataLine /></el-icon>
             <span>经营报表</span>
+          </el-menu-item>
+          <el-menu-item index="refunds" :route="{ name: 'refunds' }">
+            <el-icon><Money /></el-icon>
+            <span>退款管理</span>
           </el-menu-item>
         </template>
       </el-menu>

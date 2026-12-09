@@ -126,3 +126,19 @@ export interface ReportSummary {
   daily: ReportDaily[];
   top_services: ReportServiceStat[];
 }
+
+export interface RefundableOrder {
+  order_no: string;
+  total_cents: number;
+  status: string;
+  created_at: string;
+}
+
+export interface RefundItem {
+  id: number;
+  order_no: string;
+  amount_cents: number;
+  reason: string;
+  status: string;
+  created_at: string;
+}

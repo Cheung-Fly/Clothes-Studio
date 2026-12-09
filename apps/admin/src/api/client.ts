@@ -7,6 +7,8 @@ import type {
   Order,
   OrderList,
   PickupBatchResponse,
+  RefundItem,
+  RefundableOrder,
   ReportSummary,
   ReviewList,
   TokenResponse,
@@ -247,6 +249,18 @@ export const api = {
   },
   adminReport(from: string, to: string): Promise<ReportSummary> {
     return request(`/admin/reports/summary${query({ from, to })}`);
+  },
+  adminPendingRefunds(): Promise<RefundableOrder[]> {
+    return request("/admin/refunds/pending");
+  },
+  adminRefunds(): Promise<RefundItem[]> {
+    return request("/admin/refunds");
+  },
+  adminRefund(orderNo: string, reason: string): Promise<RefundItem> {
+    return request(`/admin/orders/${orderNo}/refund`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
   },
   async adminReportCsv(from: string, to: string): Promise<Blob> {
     const headers = new Headers();
