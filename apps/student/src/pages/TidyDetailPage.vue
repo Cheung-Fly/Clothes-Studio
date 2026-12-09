@@ -4,7 +4,7 @@ import { showConfirmDialog, showSuccessToast, showToast } from "vant";
 import { useRoute, useRouter } from "vue-router";
 
 import { api } from "@/api/client";
-import type { TidyMessage, TidyTask } from "@/api/types";
+import type { TidyMessage, TidyPayment, TidyReview, TidyTask } from "@/api/types";
 import { formatTime, tidyStatusLabel, yuan } from "@/lib/format";
 
 const route = useRoute();
@@ -16,6 +16,14 @@ const messages = ref<TidyMessage[]>([]);
 const draft = ref("");
 const loading = ref(true);
 const acting = ref(false);
+const payment = ref<TidyPayment | null>(null);
+const review = ref<TidyReview | null>(null);
+const reviewOpen = ref(false);
+const rating = ref(5);
+const reviewTags = ref<string[]>([]);
+const reviewContent = ref("");
+const submittingReview = ref(false);
+const REVIEW_TAGS = ["准时", "干净", "专业", "态度好"];
 let timer: number | undefined;
 
 async function load(): Promise<void> {
@@ -23,6 +31,12 @@ async function load(): Promise<void> {
     task.value = await api.tidyTask(taskNo);
     if (task.value.can_chat) {
       messages.value = await api.tidyMessages(taskNo);
+    }
+    if (task.value.pay_status !== "UNPAID") {
+      payment.value = await api.tidyPayment(taskNo);
+    }
+    if (task.value.status === "COMPLETED") {
+      review.value = await api.tidyReview(taskNo);
     }
   } catch (error) {
     showToast(error instanceof Error ? error.message : "加载失败");
@@ -74,6 +88,46 @@ async function accept(): Promise<void> {
     showToast(error instanceof Error ? error.message : "接单失败");
   } finally {
     acting.value = false;
+  }
+}
+
+async function pay(): Promise<void> {
+  acting.value = true;
+  try {
+    payment.value = await api.payTidyTask(taskNo);
+    showSuccessToast("支付成功，已托管");
+    await load();
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "支付失败");
+  } finally {
+    acting.value = false;
+  }
+}
+
+function toggleReviewTag(tag: string): void {
+  reviewTags.value = reviewTags.value.includes(tag)
+    ? reviewTags.value.filter((item) => item !== tag)
+    : [...reviewTags.value, tag];
+}
+
+async function submitReview(): Promise<void> {
+  submittingReview.value = true;
+  try {
+    review.value = await api.createTidyReview(taskNo, {
+      rating: rating.value,
+      tags: reviewTags.value,
+      content: reviewContent.value.trim() || null,
+    });
+    if (task.value) {
+      task.value.reviewed = true;
+      task.value.can_review = false;
+    }
+    reviewOpen.value = false;
+    showSuccessToast("评价成功");
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "评价失败");
+  } finally {
+    submittingReview.value = false;
   }
 }
 
@@ -138,6 +192,17 @@ function isOwn(message: TidyMessage): boolean {
         <p class="desc">{{ task.description }}</p>
         <p v-if="task.requirements" class="muted">要求：{{ task.requirements }}</p>
         <div class="amount">{{ yuan(task.amount_cents) }}</div>
+        <p v-if="task.service_name" class="muted">套餐：{{ task.service_name }}</p>
+        <p class="muted">
+          托管状态：{{
+            task.pay_status === "PAID"
+              ? "已支付托管"
+              : task.pay_status === "REFUNDED"
+                ? "已退款"
+                : "未支付"
+          }}
+          <span v-if="payment"> · {{ payment.trade_no }}</span>
+        </p>
         <p class="muted">
           接单人：{{ task.taker_name ?? "待接单" }}
           <span v-if="task.source === 'DIRECT'"> · 商家直选</span>
@@ -146,6 +211,16 @@ function isOwn(message: TidyMessage): boolean {
       </div>
 
       <div class="actions">
+        <van-button
+          v-if="task.can_pay"
+          block
+          round
+          type="primary"
+          :loading="acting"
+          @click="pay"
+        >
+          支付 {{ yuan(task.amount_cents) }} 托管
+        </van-button>
         <van-button
           v-if="task.can_accept"
           block
@@ -199,6 +274,17 @@ function isOwn(message: TidyMessage): boolean {
         </van-button>
       </div>
 
+      <template v-if="task.can_review">
+        <div class="section-title">评价</div>
+        <div class="card">
+          <p class="muted">整理得怎么样？给接单人一个评价。</p>
+          <van-button block round type="primary" @click="reviewOpen = true">去评价</van-button>
+        </div>
+      </template>
+      <p v-else-if="task.reviewed" class="reviewed-hint">
+        已评价<template v-if="review"> · {{ review.rating }} 星</template>
+      </p>
+
       <template v-if="task.can_chat">
         <div class="section-title">沟通</div>
         <div class="card chat">
@@ -221,6 +307,42 @@ function isOwn(message: TidyMessage): boolean {
         </div>
       </template>
     </template>
+
+    <van-popup v-model:show="reviewOpen" position="bottom" round>
+      <div class="review-sheet">
+        <h3>评价内务服务</h3>
+        <van-rate v-model="rating" :size="30" />
+        <div class="review-tags">
+          <button
+            v-for="tag in REVIEW_TAGS"
+            :key="tag"
+            type="button"
+            class="review-tag"
+            :class="{ 'review-tag--active': reviewTags.includes(tag) }"
+            @click="toggleReviewTag(tag)"
+          >
+            {{ tag }}
+          </button>
+        </div>
+        <van-field
+          v-model="reviewContent"
+          type="textarea"
+          rows="3"
+          maxlength="500"
+          placeholder="说说这次服务（选填）"
+        />
+        <van-button
+          block
+          round
+          type="primary"
+          :loading="submittingReview"
+          class="review-submit"
+          @click="submitReview"
+        >
+          提交评价
+        </van-button>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -298,5 +420,47 @@ function isOwn(message: TidyMessage): boolean {
   padding: 8px 10px;
   border-radius: 10px;
   background: #f3f7f7;
+}
+
+.reviewed-hint {
+  margin: 16px 4px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.review-sheet {
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+}
+
+.review-sheet h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.review-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.review-tag {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.review-tag--active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.review-submit {
+  margin-top: 20px;
 }
 </style>

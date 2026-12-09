@@ -14,11 +14,14 @@ const auth = useAuthStore();
 
 const merchantUserId = route.query.merchant ? Number(route.query.merchant) : null;
 const merchantName = (route.query.name as string) || "认证商家";
+const serviceId = route.query.service ? Number(route.query.service) : null;
+const serviceName = (route.query.serviceName as string) || null;
+const servicePrice = route.query.servicePrice ? Number(route.query.servicePrice) : null;
 
 const title = ref("");
 const description = ref("");
 const requirements = ref("");
-const amount = ref("30");
+const amount = ref(servicePrice ? String(servicePrice / 100) : "30");
 const buildingId = ref<number | null>(null);
 const room = ref("");
 const buildings = ref<Building[]>([]);
@@ -47,7 +50,7 @@ function onPick({ selectedOptions }: { selectedOptions: { value: number }[] }): 
 }
 
 async function submit(): Promise<void> {
-  const value = Math.round(Number(amount.value) * 100);
+  const value = servicePrice ?? Math.round(Number(amount.value) * 100);
   if (!title.value.trim() || !description.value.trim()) {
     showToast("请填写标题和整理内容");
     return;
@@ -66,6 +69,7 @@ async function submit(): Promise<void> {
       building_id: buildingId.value,
       room: room.value.trim() || null,
       merchant_user_id: merchantUserId,
+      merchant_service_id: serviceId,
     });
     showSuccessToast("需求已发布");
     await router.replace({ name: "tidy-detail", params: { taskNo: task.task_no } });
@@ -83,6 +87,9 @@ async function submit(): Promise<void> {
 
     <div v-if="merchantUserId" class="card merchant-tip">
       直选商家：<strong>{{ merchantName }}</strong>
+      <p v-if="serviceName" class="muted">
+        套餐：{{ serviceName }} · {{ yuan(servicePrice ?? 0) }}
+      </p>
       <p class="muted">发布后将直接由该商家接单。</p>
     </div>
 
@@ -104,9 +111,10 @@ async function submit(): Promise<void> {
         maxlength="500"
         placeholder="例如：自带工具、不要动书桌左边抽屉"
       />
-      <van-field v-model="amount" label="金额" type="number" placeholder="30">
+      <van-field v-if="!serviceId" v-model="amount" label="金额" type="number" placeholder="30">
         <template #extra>元</template>
       </van-field>
+      <van-field v-else label="套餐金额" :model-value="yuan(servicePrice ?? 0)" readonly />
       <van-field
         :model-value="buildingLabel"
         label="宿舍楼"
@@ -120,7 +128,7 @@ async function submit(): Promise<void> {
     <div class="bar">
       <div class="bar__price">
         <span class="muted">预算</span>
-        <strong>{{ yuan(Math.round(Number(amount || 0) * 100)) }}</strong>
+        <strong>{{ yuan(servicePrice ?? Math.round(Number(amount || 0) * 100)) }}</strong>
       </div>
       <van-button type="primary" round :loading="submitting" @click="submit">发布需求</van-button>
     </div>

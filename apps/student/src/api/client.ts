@@ -4,6 +4,7 @@ import type {
   Me,
   MerchantApply,
   MerchantPublic,
+  MerchantService,
   NotificationItem,
   NotificationList,
   Order,
@@ -15,6 +16,8 @@ import type {
   Store,
   StoreDetail,
   TidyMessage,
+  TidyPayment,
+  TidyReview,
   TidyTask,
   TidyTaskList,
   TokenResponse,
@@ -268,6 +271,7 @@ export const api = {
     building_id: number | null;
     room: string | null;
     merchant_user_id?: number | null;
+    merchant_service_id?: number | null;
   }): Promise<TidyTask> {
     return request("/tidy/tasks", {
       method: "POST",
@@ -304,5 +308,26 @@ export const api = {
       body: form,
     });
     return parseResponse<MerchantApply>(response, "提交失败");
+  },
+  payTidyTask(taskNo: string): Promise<TidyPayment> {
+    return request(`/tidy/tasks/${taskNo}/pay`, { method: "POST" });
+  },
+  tidyPayment(taskNo: string): Promise<TidyPayment | null> {
+    return request(`/tidy/tasks/${taskNo}/payment`);
+  },
+  createTidyReview(
+    taskNo: string,
+    payload: { rating: number; tags: string[]; content: string | null },
+  ): Promise<TidyReview> {
+    return request(`/tidy/tasks/${taskNo}/review`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  tidyReview(taskNo: string): Promise<TidyReview | null> {
+    return request(`/tidy/tasks/${taskNo}/review`);
+  },
+  merchantServices(userId: number): Promise<MerchantService[]> {
+    return request(`/tidy/merchants/${userId}/services`);
   },
 };

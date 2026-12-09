@@ -152,10 +152,18 @@ function publish(merchant?: MerchantPublic): void {
               <strong>{{ merchant.business_name }}</strong>
               <span class="amount">{{ yuan(merchant.base_price_cents) }} 起</span>
             </div>
+            <p v-if="merchant.rating_avg" class="task__desc">
+              评分 {{ merchant.rating_avg }} · {{ merchant.rating_count }} 单
+            </p>
             <p class="task__desc">{{ merchant.description ?? "提供宿舍内务整理服务" }}</p>
-            <van-button block round type="primary" size="small" @click="publish(merchant)">
-              直接下单
-            </van-button>
+            <div class="merchant__actions">
+              <van-button size="small" plain type="primary" @click="router.push({ name: 'merchant-detail', params: { userId: merchant.user_id } })">
+                看套餐
+              </van-button>
+              <van-button size="small" type="primary" @click="publish(merchant)">
+                直接下单
+              </van-button>
+            </div>
           </article>
         </div>
       </van-tab>
@@ -223,6 +231,12 @@ function publish(merchant?: MerchantPublic): void {
 .amount {
   color: var(--brand);
   font-weight: 700;
+}
+
+.merchant__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .fab {

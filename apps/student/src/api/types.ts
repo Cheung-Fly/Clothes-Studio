@@ -167,6 +167,13 @@ export interface TidyTask {
   is_taker: boolean;
   can_accept: boolean;
   can_chat: boolean;
+  pay_status: string;
+  paid_at: string | null;
+  settled_at: string | null;
+  service_name: string | null;
+  reviewed: boolean;
+  can_pay: boolean;
+  can_review: boolean;
 }
 
 export interface TidyTaskList {
@@ -182,12 +189,39 @@ export interface TidyMessage {
   created_at: string;
 }
 
+export interface TidyPayment {
+  trade_no: string;
+  channel: string;
+  amount_cents: number;
+  status: string;
+  created_at: string;
+}
+
+export interface TidyReview {
+  id: number;
+  task_no: string;
+  rating: number;
+  tags: string[];
+  content: string | null;
+  created_at: string;
+}
+
+export interface MerchantService {
+  id: number;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  status: string;
+}
+
 export interface MerchantPublic {
   user_id: number;
   business_name: string;
   description: string | null;
   base_price_cents: number;
   contact_name: string;
+  rating_avg: number | null;
+  rating_count: number;
 }
 
 export interface MerchantApply {

@@ -3,7 +3,7 @@ import { onMounted, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 import { api } from "@/api/client";
-import type { TidyMessage, TidyTask } from "@/api/types";
+import type { MerchantService, TidyMessage, TidyTask } from "@/api/types";
 import { formatTime, yuan } from "@/lib/format";
 
 const TIDY_LABEL: Record<string, string> = {
@@ -23,6 +23,10 @@ const chatVisible = ref(false);
 const chatTask = ref<TidyTask | null>(null);
 const messages = ref<TidyMessage[]>([]);
 const draft = ref("");
+const services = ref<MerchantService[]>([]);
+const serviceDialog = ref(false);
+const savingService = ref(false);
+const serviceForm = ref({ name: "", description: "", price: 30 });
 
 function label(status: string): string {
   return TIDY_LABEL[status] ?? status;
@@ -42,6 +46,52 @@ async function load(): Promise<void> {
 }
 
 onMounted(load);
+
+async function loadServices(): Promise<void> {
+  try {
+    services.value = await api.ownServices();
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "加载失败");
+  }
+}
+
+function openServiceDialog(): void {
+  serviceForm.value = { name: "", description: "", price: 30 };
+  serviceDialog.value = true;
+}
+
+async function saveService(): Promise<void> {
+  if (!serviceForm.value.name.trim()) {
+    ElMessage.warning("请填写套餐名称");
+    return;
+  }
+  savingService.value = true;
+  try {
+    await api.createService({
+      name: serviceForm.value.name.trim(),
+      description: serviceForm.value.description.trim() || null,
+      price_cents: Math.round(serviceForm.value.price * 100),
+    });
+    ElMessage.success("套餐已上架");
+    serviceDialog.value = false;
+    await loadServices();
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "保存失败");
+  } finally {
+    savingService.value = false;
+  }
+}
+
+async function toggleService(service: MerchantService): Promise<void> {
+  try {
+    await api.updateService(service.id, {
+      status: service.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
+    });
+    await loadServices();
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "操作失败");
+  }
+}
 
 async function accept(row: TidyTask): Promise<void> {
   try {
@@ -105,7 +155,7 @@ async function send(): Promise<void> {
     <el-button :loading="loading" @click="load">刷新</el-button>
   </div>
 
-  <el-tabs v-model="tab">
+  <el-tabs v-model="tab" @tab-change="tab === 'services' ? loadServices() : undefined">
     <el-tab-pane label="接单广场" name="plaza">
       <div class="panel">
         <el-table v-loading="loading" :data="plaza" stripe>
@@ -138,6 +188,13 @@ async function send(): Promise<void> {
             <template #default="{ row }">{{ yuan(row.amount_cents) }}</template>
           </el-table-column>
           <el-table-column prop="publisher_name" label="发布人" width="120" />
+          <el-table-column label="托管" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.pay_status === 'PAID' ? 'success' : 'info'">
+                {{ row.pay_status === "PAID" ? "已支付" : row.pay_status === "REFUNDED" ? "已退款" : "未支付" }}
+              </el-tag>
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-tag>{{ label(row.status) }}</el-tag>
@@ -163,6 +220,37 @@ async function send(): Promise<void> {
         <el-empty v-if="!loading && taken.length === 0" description="还没有接过单" />
       </div>
     </el-tab-pane>
+
+    <el-tab-pane label="服务套餐" name="services">
+      <div class="panel">
+        <div class="service-bar">
+          <span class="muted">上架套餐后，学生可在商家详情页直接选择下单。</span>
+          <el-button type="primary" @click="openServiceDialog">新建套餐</el-button>
+        </div>
+        <el-table :data="services" stripe>
+          <el-table-column prop="name" label="套餐" min-width="160" />
+          <el-table-column prop="description" label="说明" min-width="220" show-overflow-tooltip />
+          <el-table-column label="价格" width="110">
+            <template #default="{ row }">{{ yuan(row.price_cents) }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">
+                {{ row.status === "ACTIVE" ? "上架" : "下架" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120">
+            <template #default="{ row }">
+              <el-button size="small" @click="toggleService(row)">
+                {{ row.status === "ACTIVE" ? "下架" : "上架" }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-if="services.length === 0" description="还没有套餐" />
+      </div>
+    </el-tab-pane>
   </el-tabs>
 
   <el-drawer v-model="chatVisible" :title="chatTask ? `与 ${chatTask.publisher_name} 沟通` : '沟通'" size="420px">
@@ -180,6 +268,25 @@ async function send(): Promise<void> {
       </div>
     </div>
   </el-drawer>
+
+  <el-dialog v-model="serviceDialog" title="新建服务套餐" width="420px">
+    <el-form label-width="80px">
+      <el-form-item label="名称">
+        <el-input v-model="serviceForm.name" maxlength="64" placeholder="例如：深度整理" />
+      </el-form-item>
+      <el-form-item label="价格">
+        <el-input-number v-model="serviceForm.price" :min="1" />
+        <span class="muted" style="margin-left: 8px">元</span>
+      </el-form-item>
+      <el-form-item label="说明">
+        <el-input v-model="serviceForm.description" type="textarea" :rows="2" maxlength="500" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="serviceDialog = false">取消</el-button>
+      <el-button type="primary" :loading="savingService" @click="saveService">上架</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
@@ -221,5 +328,13 @@ async function send(): Promise<void> {
 
 .muted {
   color: #8a9b9b;
+}
+
+.service-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 </style>

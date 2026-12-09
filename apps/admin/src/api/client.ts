@@ -5,6 +5,7 @@ import type {
   CouponItem,
   Me,
   MerchantApplication,
+  MerchantService,
   Order,
   OrderList,
   PickupBatchResponse,
@@ -314,6 +315,28 @@ export const api = {
     return request(`/tidy/tasks/${taskNo}/messages`, {
       method: "POST",
       body: JSON.stringify({ content }),
+    });
+  },
+  ownServices(): Promise<MerchantService[]> {
+    return request("/tidy/merchant/services");
+  },
+  createService(payload: {
+    name: string;
+    description: string | null;
+    price_cents: number;
+  }): Promise<MerchantService> {
+    return request("/tidy/merchant/services", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateService(
+    id: number,
+    payload: { price_cents?: number; status?: string },
+  ): Promise<MerchantService> {
+    return request(`/tidy/merchant/services/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
     });
   },
   async adminReportCsv(from: string, to: string): Promise<Blob> {

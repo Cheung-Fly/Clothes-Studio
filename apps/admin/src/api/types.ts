@@ -180,6 +180,21 @@ export interface TidyTask {
   is_taker: boolean;
   can_accept: boolean;
   can_chat: boolean;
+  pay_status: string;
+  paid_at: string | null;
+  settled_at: string | null;
+  service_name: string | null;
+  reviewed: boolean;
+  can_pay: boolean;
+  can_review: boolean;
+}
+
+export interface MerchantService {
+  id: number;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  status: string;
 }
 
 export interface TidyTaskList {
