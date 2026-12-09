@@ -24,6 +24,7 @@ class MeResponse(BaseModel):
     role: str
     display_name: str
     campus_id: int
+    campus_name: str | None = None
     store_id: int | None = None
     phone_masked: str | None = None
     merchant_status: str | None = None

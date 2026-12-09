@@ -11,6 +11,11 @@ class CampusOut(BaseModel):
     name: str
 
 
+class BuildingOut(BaseModel):
+    id: int
+    name: str
+
+
 class CampusSwitchRequest(BaseModel):
     campus_id: int = Field(gt=0)
 

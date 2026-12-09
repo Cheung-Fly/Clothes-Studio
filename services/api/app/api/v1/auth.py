@@ -13,6 +13,7 @@ from app.core.deps import get_app_settings
 from app.core.pii import decrypt_pii, mask_phone
 from app.domain.identity import Principal, Role
 from app.models.identity import User
+from app.models.org import Campus
 from app.models.tidy import MerchantProfile
 from app.repositories.identity import UserRepository
 from app.schemas.auth import (
@@ -81,11 +82,13 @@ async def read_me(
             select(MerchantProfile).where(MerchantProfile.user_id == principal.user_id)
         )
     ).scalar_one_or_none()
+    campus = await session.get(Campus, principal.campus_id)
     return MeResponse(
         public_id=principal.public_id,
         role=Role(principal.role).value,
         display_name=user.display_name if user is not None else "",
         campus_id=principal.campus_id,
+        campus_name=campus.name if campus is not None else None,
         store_id=principal.store_id,
         phone_masked=phone_masked,
         merchant_status=merchant.status if merchant is not None else None,
