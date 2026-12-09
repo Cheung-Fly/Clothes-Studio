@@ -2,8 +2,33 @@
 
 ### Added
 
-- 内务订单支付托管与评价、商家服务套餐（后续版本）
+- 内务订单真实支付渠道与提现结算（后续版本）
+- WebSocket 聊天与消息未读、推送
 - 真实微信 / 支付宝渠道对接（商户参数、SDK）、短信与公众号通知
+
+## [2.1.0] - 2026-12-10
+
+内务交易闭环：支付托管、完成评价与商家服务套餐。
+
+### Added
+
+- **支付托管**：发布人 Mock 支付后资金进入托管（`tidy_payments`），记录 `paid_at`；开始整理前校验已支付。
+- **取消退款**：已支付订单取消时自动退款，支付流水 `REFUNDED`，任务 `pay_status` 同步。
+- **完成结算**：确认完成时记录 `settled_at`。
+- **完成评价**：发布人对已完成订单评价一次（1–5 星、标签、内容），`tidy_reviews` 落库。
+- **商家评分**：商家列表返回 `rating_avg`、`rating_count`，学生端商家卡片与详情展示。
+- **服务套餐**：商家可新建、上下架套餐；学生端商家详情可按套餐直选下单，金额以套餐价为准。
+- **接口**：`POST /tidy/tasks/{no}/pay`、`GET /tidy/tasks/{no}/payment`、`POST/GET /tidy/tasks/{no}/review`、`GET /tidy/merchants/{id}/services`、`GET/POST/PATCH /tidy/merchant/services`。
+- **迁移** `0008_tidy_pay_review_services`。
+
+### Changed
+
+- 内务任务输出新增 `pay_status / paid_at / settled_at / service_name / reviewed / can_pay / can_review`。
+- 覆盖率门槛按 Python 3.13 实测调整为 73（当前 73.79%）。
+
+### Tests
+
+- 内务新增支付托管、退款、评价、套餐 3 个场景，后端共 141 个测试通过。
 
 ## [2.0.0] - 2026-12-09
 

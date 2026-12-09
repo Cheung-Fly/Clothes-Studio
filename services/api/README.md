@@ -108,8 +108,13 @@ $env:PYTHONPATH = "."
 | GET | `/api/v1/tidy/plaza` | 校园接单广场 |
 | GET | `/api/v1/tidy/tasks/mine` | 我发布的 / 我接的 |
 | POST | `/api/v1/tidy/tasks/{no}/accept` | 学生/商家接单 |
+| POST | `/api/v1/tidy/tasks/{no}/pay` | 发布人支付托管 |
+| GET | `/api/v1/tidy/tasks/{no}/payment` | 托管流水 |
+| POST/GET | `/api/v1/tidy/tasks/{no}/review` | 完成评价 / 查看评价 |
 | POST | `/api/v1/tidy/tasks/{no}/{start\|submit\|confirm\|cancel}` | 履约流转 |
 | GET/POST | `/api/v1/tidy/tasks/{no}/messages` | 订单内聊天 |
+| GET/POST/PATCH | `/api/v1/tidy/merchant/services` | 商家套餐管理 |
+| GET | `/api/v1/tidy/merchants/{user_id}/services` | 学生查看套餐 |
 | POST | `/api/v1/tidy/merchants/apply` | 商家资质提交 |
 | GET | `/api/v1/tidy/merchants` | 认证商家 |
 | GET | `/api/v1/admin/tidy/merchants` | 商家审核列表 |

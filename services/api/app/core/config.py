@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "campus-laundry-api"
-    version: str = "2.0.0"
+    version: str = "2.1.0"
     env: Environment = "local"
     debug: bool = False
     api_prefix: str = "/api/v1"
