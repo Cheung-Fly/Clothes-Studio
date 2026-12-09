@@ -97,6 +97,24 @@ $env:PYTHONPATH = "."
 | GET | `/api/v1/admin/refunds/pending` | 待退款订单 |
 | POST | `/api/v1/admin/orders/{order_no}/refund` | 确认退款 |
 
+## 校区与内务整理
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/campuses?q=` | 学校搜索 |
+| GET | `/api/v1/campuses/{id}/buildings` | 宿舍楼列表 |
+| POST | `/api/v1/auth/campus` | 学生切换校区 |
+| POST | `/api/v1/tidy/tasks` | 发布内务需求 |
+| GET | `/api/v1/tidy/plaza` | 校园接单广场 |
+| GET | `/api/v1/tidy/tasks/mine` | 我发布的 / 我接的 |
+| POST | `/api/v1/tidy/tasks/{no}/accept` | 学生/商家接单 |
+| POST | `/api/v1/tidy/tasks/{no}/{start\|submit\|confirm\|cancel}` | 履约流转 |
+| GET/POST | `/api/v1/tidy/tasks/{no}/messages` | 订单内聊天 |
+| POST | `/api/v1/tidy/merchants/apply` | 商家资质提交 |
+| GET | `/api/v1/tidy/merchants` | 认证商家 |
+| GET | `/api/v1/admin/tidy/merchants` | 商家审核列表 |
+| POST | `/api/v1/admin/tidy/merchants/{id}/review` | 审核通过/驳回 |
+
 ## 分层
 
 ```text
