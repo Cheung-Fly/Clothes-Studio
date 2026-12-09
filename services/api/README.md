@@ -66,6 +66,9 @@ $env:PYTHONPATH = "."
 | GET | `/api/v1/orders/{order_no}/door-photo` | 读取门口照片（鉴权） |
 | POST | `/api/v1/orders/{order_no}/review` | 订单评价（完成且一次） |
 | GET | `/api/v1/orders/{order_no}/payments` | 支付流水 |
+| POST | `/api/v1/orders/{order_no}/payments/initiate` | 发起支付（PENDING） |
+| GET | `/api/v1/orders/{order_no}/refunds` | 退款记录 |
+| POST | `/api/v1/payments/callback` | 支付回调（验签、幂等） |
 | GET | `/api/v1/notifications` | 站内信列表 + 未读数 |
 | POST | `/api/v1/notifications/read-all` | 全部已读 |
 
@@ -90,6 +93,9 @@ $env:PYTHONPATH = "."
 | GET/POST | `/api/v1/admin/coupons` | 优惠券列表 / 新建 |
 | GET | `/api/v1/admin/reports/summary` | 经营报表汇总 |
 | GET | `/api/v1/admin/reports/orders.csv` | 订单明细 CSV |
+| GET | `/api/v1/admin/refunds` | 退款记录 |
+| GET | `/api/v1/admin/refunds/pending` | 待退款订单 |
+| POST | `/api/v1/admin/orders/{order_no}/refund` | 确认退款 |
 
 ## 分层
 

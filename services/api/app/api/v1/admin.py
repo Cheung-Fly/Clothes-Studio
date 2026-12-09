@@ -16,6 +16,7 @@ from app.domain.identity import Principal, Role
 from app.models.catalog import ServiceItem, SlotCapacity
 from app.models.coupon import Coupon
 from app.models.org import Store
+from app.models.refund import Refund
 from app.schemas.admin import (
     ServiceAdminOut,
     ServiceCreate,
@@ -27,8 +28,10 @@ from app.schemas.admin import (
     StoreUpdate,
 )
 from app.schemas.coupon import CouponCreate, CouponOut
+from app.schemas.refund import RefundableOrder, RefundCreate, RefundOut
 from app.schemas.report import ReportSummary
 from app.services.admin_catalog import AdminCatalogService
+from app.services.refunds import RefundService
 from app.services.reports import ReportService
 
 router = APIRouter(
@@ -258,3 +261,54 @@ async def report_orders_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+def _refund_out(refund: Refund) -> RefundOut:
+    return RefundOut(
+        id=refund.id,
+        order_no=refund.order_no,
+        amount_cents=refund.amount_cents,
+        reason=refund.reason,
+        status=refund.status,
+        created_at=refund.created_at,
+    )
+
+
+@router.get("/refunds/pending", response_model=list[RefundableOrder])
+async def list_pending_refunds(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> list[RefundableOrder]:
+    orders = await RefundService(session, settings).pending_orders(principal)
+    return [
+        RefundableOrder(
+            order_no=order.order_no,
+            total_cents=order.total_cents,
+            status=order.status,
+            created_at=order.created_at,
+        )
+        for order in orders
+    ]
+
+
+@router.get("/refunds", response_model=list[RefundOut])
+async def list_refunds(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> list[RefundOut]:
+    refunds = await RefundService(session, settings).list(principal)
+    return [_refund_out(refund) for refund in refunds]
+
+
+@router.post("/orders/{order_no}/refund", response_model=RefundOut)
+async def create_refund(
+    order_no: str,
+    payload: RefundCreate,
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> RefundOut:
+    refund = await RefundService(session, settings).create(principal, order_no, payload.reason)
+    return _refund_out(refund)

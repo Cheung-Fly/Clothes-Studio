@@ -6,6 +6,7 @@ from app.models.identity import RefreshToken, StaffProfile, StudentProfile, User
 from app.models.order import Order, OrderItem, OrderStatusLog
 from app.models.org import Building, Campus, Store, StoreBuilding
 from app.models.payment import Payment
+from app.models.refund import Refund
 
 __all__ = [
     "Base",
@@ -18,6 +19,7 @@ __all__ = [
     "OrderStatusLog",
     "Payment",
     "RefreshToken",
+    "Refund",
     "Review",
     "ServiceItem",
     "SlotCapacity",

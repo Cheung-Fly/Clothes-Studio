@@ -19,7 +19,12 @@ _A = OrderAction
 _R = ActorRole
 
 TRANSITIONS: tuple[Transition, ...] = (
-    Transition(_A.PAY, frozenset({_S.CREATED}), _S.PAID, frozenset({_R.STUDENT})),
+    Transition(
+        _A.PAY,
+        frozenset({_S.CREATED}),
+        _S.PAID,
+        frozenset({_R.STUDENT, _R.ADMIN}),
+    ),
     Transition(
         _A.CANCEL,
         frozenset({_S.CREATED}),
