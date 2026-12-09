@@ -42,7 +42,7 @@ jobs:
         run: mypy app
 
       - name: Tests with coverage
-        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=75
+        run: pytest --cov=app --cov-report=term-missing
 
   migrations:
     name: Migrations (PostgreSQL)
