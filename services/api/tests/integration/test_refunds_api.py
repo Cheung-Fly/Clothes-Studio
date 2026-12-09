@@ -207,3 +207,25 @@ async def test_payment_callback_rejects_bad_signature(
         json={"trade_no": trade_no, "status": "PAID", "signature": "bad-signature"},
     )
     assert response.status_code == 400
+
+
+async def test_refunds_list_empty_for_new_order(client: AsyncClient, seed: dict[str, int]) -> None:
+    student = await _auth(client, "20230001")
+    order_no = await _create_paid_order(client, student, seed)
+    response = await client.get(f"{ORDERS}/{order_no}/refunds", headers=student)
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+async def test_refund_missing_order_and_empty_lists(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    admin = await _auth(client, "admin")
+    missing = await client.post(
+        f"{BASE}/admin/orders/NO_SUCH_ORDER/refund",
+        json={"reason": "不存在"},
+        headers=admin,
+    )
+    assert missing.status_code == 404
+    assert (await client.get(f"{BASE}/admin/refunds", headers=admin)).json() == []
+    assert (await client.get(f"{BASE}/admin/refunds/pending", headers=admin)).json() == []

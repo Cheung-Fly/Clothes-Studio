@@ -87,6 +87,8 @@ addopts = "-ra --strict-markers -p no:cacheprovider"
 [tool.coverage.run]
 source = ["app"]
 branch = true
+# 可选 OpenTelemetry 接入只在部署环境启用，本地测试不加载。
+omit = ["app/core/telemetry.py"]
 
 [tool.coverage.report]
 fail_under = 75

@@ -128,3 +128,24 @@ async def test_staff_cannot_read_reports(client: AsyncClient, seed: dict[str, in
     staff = await _auth(client, "staff01")
     response = await client.get(f"{BASE}/admin/reports/summary", headers=staff)
     assert response.status_code == 403
+
+
+async def test_empty_report_returns_zeroes(client: AsyncClient, seed: dict[str, int]) -> None:
+    admin = await _auth(client, "admin")
+    today = datetime.now(UTC).date().isoformat()
+    summary = (
+        await client.get(
+            f"{BASE}/admin/reports/summary",
+            params={"from": today, "to": today},
+            headers=admin,
+        )
+    ).json()
+    assert summary["orders_total"] == 0
+    assert summary["revenue_cents"] == 0
+    assert summary["avg_rating"] is None
+    assert summary["daily"] == []
+    assert summary["top_services"] == []
+
+    csv_response = await client.get(f"{BASE}/admin/reports/orders.csv", headers=admin)
+    assert csv_response.status_code == 200
+    assert "订单号" in csv_response.text

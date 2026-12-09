@@ -166,3 +166,23 @@ async def test_payment_record_created_on_pay(client: AsyncClient, seed: dict[str
     assert payments[0]["channel"] == "MOCK"
     assert payments[0]["amount_cents"] == order["total_cents"]
     assert payments[0]["status"] == "PAID"
+
+
+async def test_invalid_coupons_rejected(client: AsyncClient, seed: dict[str, int]) -> None:
+    admin = await _auth(client, "admin")
+    student = await _auth(client, "20230001")
+
+    unknown = await _quote(client, student, seed, "NO_SUCH")
+    assert unknown.status_code == 400
+
+    expired_payload = _coupon_payload("EXPIRED")
+    expired_payload["valid_from"] = "2020-01-01T00:00:00Z"
+    expired_payload["valid_to"] = "2021-01-01T00:00:00Z"
+    created = await client.post(f"{BASE}/admin/coupons", json=expired_payload, headers=admin)
+    assert created.status_code == 201
+    expired = await _quote(client, student, seed, "EXPIRED")
+    assert expired.status_code == 400
+
+    bad_percent = _coupon_payload("P150", value=150, type_="PERCENT")
+    response = await client.post(f"{BASE}/admin/coupons", json=bad_percent, headers=admin)
+    assert response.status_code == 400

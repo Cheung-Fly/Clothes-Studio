@@ -192,3 +192,49 @@ async def test_pickup_batch_groups_by_building(client: AsyncClient, seed: dict[s
     ).json()
     orders = batches["batches"][0]["orders"]
     assert orders[0]["building_name"] == "1 号楼"
+
+
+async def test_admin_store_updates_and_listing(client: AsyncClient, seed: dict[str, int]) -> None:
+    admin = await _auth(client, "admin")
+    stores = (await client.get(f"{ADMIN}/stores", headers=admin)).json()
+    assert any(store["id"] == seed["store_id"] for store in stores)
+
+    updated = await client.patch(
+        f"{ADMIN}/stores/{seed['store_id']}",
+        json={"name": "一号洗衣房（新）", "status": "PAUSED"},
+        headers=admin,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "一号洗衣房（新）"
+
+    restored = await client.patch(
+        f"{ADMIN}/stores/{seed['store_id']}",
+        json={"status": "ACTIVE"},
+        headers=admin,
+    )
+    assert restored.json()["status"] == "ACTIVE"
+
+    services = (
+        await client.get(f"{ADMIN}/stores/{seed['store_id']}/services", headers=admin)
+    ).json()
+    assert len(services) >= 2
+
+    slot = await client.put(
+        f"{ADMIN}/stores/{seed['store_id']}/slots",
+        json={"slot_date": _today(), "start_time": "10:00:00", "leg_type": "PICKUP", "capacity": 8},
+        headers=admin,
+    )
+    assert slot.status_code == 200
+    assert slot.json()["capacity"] == 8
+
+    listed = (
+        await client.get(
+            f"{ADMIN}/stores/{seed['store_id']}/slots",
+            params={"date": _today()},
+            headers=admin,
+        )
+    ).json()
+    assert any(row["capacity"] == 8 for row in listed)
+
+    missing = await client.patch(f"{ADMIN}/stores/99999", json={"name": "x"}, headers=admin)
+    assert missing.status_code == 404

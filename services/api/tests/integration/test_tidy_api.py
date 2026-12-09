@@ -51,6 +51,8 @@ async def test_campus_search_and_switch(
 
     found = (await client.get(f"{BASE}/campuses", params={"q": "东软"})).json()
     assert any(item["name"] == "成都东软学院" for item in found)
+    buildings = (await client.get(f"{BASE}/campuses/{campus_id}/buildings")).json()
+    assert buildings == []
 
     student = await _auth(client, "20230001")
     switched = await client.post(
@@ -247,3 +249,169 @@ async def test_merchant_review_requires_admin(client: AsyncClient, seed: dict[st
     )
     assert license_file.status_code == 200
     assert license_file.headers["content-type"].startswith("image/png")
+
+
+async def test_my_tasks_and_detail_visibility(client: AsyncClient, seed: dict[str, int]) -> None:
+    publisher = await _auth(client, "20230001")
+    taker = await _auth(client, "20230002")
+    staff = await _auth(client, "staff01")
+    task = await _create_task(client, publisher, seed)
+    task_no = task["task_no"]
+
+    mine = (await client.get(f"{TIDY}/tasks/mine", headers=publisher)).json()
+    assert any(item["task_no"] == task_no for item in mine["published"])
+
+    assert (await client.get(f"{TIDY}/tasks/{task_no}", headers=staff)).status_code == 200
+    await client.post(f"{TIDY}/tasks/{task_no}/accept", headers=taker)
+    assert (await client.get(f"{TIDY}/tasks/{task_no}", headers=staff)).status_code == 404
+    assert (await client.get(f"{TIDY}/tasks/{task_no}", headers=taker)).status_code == 200
+
+    taken = (await client.get(f"{TIDY}/tasks/mine", headers=taker)).json()
+    assert any(item["task_no"] == task_no for item in taken["taken"])
+
+
+async def test_message_requires_taker_and_role_guards(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    publisher = await _auth(client, "20230001")
+    taker = await _auth(client, "20230002")
+    task = await _create_task(client, publisher, seed)
+    task_no = task["task_no"]
+
+    early = await client.post(
+        f"{TIDY}/tasks/{task_no}/messages",
+        json={"content": "还没人接单"},
+        headers=publisher,
+    )
+    assert early.status_code == 409
+
+    await client.post(f"{TIDY}/tasks/{task_no}/accept", headers=taker)
+    assert (
+        await client.post(f"{TIDY}/tasks/{task_no}/start", headers=publisher)
+    ).status_code == 403
+    assert (await client.post(f"{TIDY}/tasks/{task_no}/submit", headers=taker)).status_code == 409
+    assert (await client.post(f"{TIDY}/tasks/{task_no}/confirm", headers=taker)).status_code == 403
+
+
+async def test_plaza_filters(client: AsyncClient, seed: dict[str, int]) -> None:
+    publisher = await _auth(client, "20230001")
+    viewer = await _auth(client, "20230002")
+    await _create_task(client, publisher, seed, title="擦窗户", building_id=seed["building_id"])
+    await _create_task(client, publisher, seed, title="整理衣柜", building_id=seed["building2_id"])
+
+    by_keyword = (await client.get(f"{TIDY}/plaza", params={"q": "擦窗"}, headers=viewer)).json()
+    assert len(by_keyword) == 1
+    by_building = (
+        await client.get(
+            f"{TIDY}/plaza", params={"building_id": seed["building2_id"]}, headers=viewer
+        )
+    ).json()
+    assert len(by_building) == 1
+    assert by_building[0]["title"] == "整理衣柜"
+
+
+async def test_merchant_reapply_after_reject_and_license(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    applicant = await _auth(client, "20230002")
+    admin = await _auth(client, "admin")
+    application = {
+        "business_name": "洁净家政",
+        "contact_name": "王五",
+        "contact_phone": "13800002222",
+        "license_no": "91510100DEMO",
+        "base_price_cents": "2500",
+    }
+    created = await client.post(
+        f"{TIDY}/merchants/apply",
+        data=application,
+        files={"license": ("license.png", b"fake-png-bytes", "image/png")},
+        headers=applicant,
+    )
+    merchant_id = created.json()["id"]
+    rejected = await client.post(
+        f"{BASE}/admin/tidy/merchants/{merchant_id}/review",
+        json={"approve": False, "note": "执照模糊"},
+        headers=admin,
+    )
+    assert rejected.json()["status"] == "REJECTED"
+
+    again = await client.post(f"{TIDY}/merchants/apply", data=application, headers=applicant)
+    assert again.status_code == 201
+    assert again.json()["status"] == "PENDING"
+
+    mine = await client.get(f"{TIDY}/merchants/me", headers=applicant)
+    assert mine.json()["status"] == "PENDING"
+    own_license = await client.get(f"{TIDY}/merchants/me/license", headers=applicant)
+    assert own_license.status_code == 200
+
+
+async def test_tidy_permission_and_validation_edges(
+    client: AsyncClient, seed: dict[str, int]
+) -> None:
+    student = await _auth(client, "20230001")
+    taker = await _auth(client, "20230002")
+    staff = await _auth(client, "staff01")
+
+    assert (
+        await client.post(
+            f"{TIDY}/tasks",
+            json={"title": "员工发单", "description": "x", "amount_cents": 100},
+            headers=staff,
+        )
+    ).status_code == 403
+    assert (
+        await client.post(
+            f"{TIDY}/tasks",
+            json={
+                "title": "错误楼栋",
+                "description": "x",
+                "amount_cents": 100,
+                "building_id": 99999,
+            },
+            headers=student,
+        )
+    ).status_code == 400
+    assert (await client.get(f"{TIDY}/plaza", headers=staff)).status_code == 403
+    assert (await client.get(f"{TIDY}/merchants/me", headers=student)).status_code == 404
+    assert (await client.get(f"{BASE}/admin/tidy/merchants", headers=staff)).status_code == 403
+    assert (
+        await client.post(
+            f"{TIDY}/merchants/apply",
+            data={
+                "business_name": "员工商家",
+                "contact_name": "李四",
+                "contact_phone": "13800001111",
+                "license_no": "X",
+                "base_price_cents": "1000",
+            },
+            headers=staff,
+        )
+    ).status_code == 403
+
+    task = await _create_task(client, student, seed)
+    task_no = task["task_no"]
+    assert (await client.post(f"{TIDY}/tasks/{task_no}/accept", headers=staff)).status_code == 403
+
+    await client.post(f"{TIDY}/tasks/{task_no}/accept", headers=taker)
+    assert (await client.post(f"{TIDY}/tasks/{task_no}/cancel", headers=taker)).status_code == 403
+
+    first = await client.post(
+        f"{TIDY}/tasks/{task_no}/messages",
+        json={"content": "第一条"},
+        headers=student,
+    )
+    await client.post(
+        f"{TIDY}/tasks/{task_no}/messages",
+        json={"content": "第二条"},
+        headers=taker,
+    )
+    after = (
+        await client.get(
+            f"{TIDY}/tasks/{task_no}/messages",
+            params={"after_id": first.json()["id"]},
+            headers=student,
+        )
+    ).json()
+    assert len(after) == 1
+    assert after[0]["content"] == "第二条"
