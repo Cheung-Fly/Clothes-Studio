@@ -2,7 +2,26 @@
 
 ### Added
 
-- 真实支付通道对接（微信 / 支付宝）、短信与公众号通知（后续版本）
+- 真实微信 / 支付宝渠道对接（商户参数、SDK）、短信与公众号通知（后续版本）
+
+## [1.4.0] - 2026-12-09
+
+退款闭环与支付回调：拒单后可退款、支付回调验签幂等、管理端退款工作台。
+
+### Added
+
+- **退款流水**：新增 `refunds` 表（订单、支付单、金额、原因、状态、操作人）。
+- **退款接口**：`POST /admin/orders/{order_no}/refund`（仅退款中订单、一次）、`GET /admin/refunds`、`GET /admin/refunds/pending`、`GET /orders/{order_no}/refunds`。
+- **退款状态机**：`REFUNDING → REFUNDED` 由 ADMIN 执行，写状态日志并通知学生。
+- **支付发起**：`POST /orders/{order_no}/payments/initiate` 生成 `PENDING` 支付单与 `trade_no`。
+- **支付回调**：`POST /payments/callback`，HMAC-SHA256 验签、幂等（重复回调返回 `duplicate`）、金额与订单状态校验。
+- **管理端退款工作台**：待退款列表、原因确认、退款记录。
+- **迁移** `0006_refunds`：`refunds` 表。
+
+### Changed
+
+- `PAY` 状态迁移允许 ADMIN 角色（供支付回调以系统身份落账）。
+- 测试增至 121 个。
 
 ## [1.3.0] - 2026-12-08
 
