@@ -56,6 +56,7 @@ function openOrder(orderNo: string): void {
 
     <van-tabbar route>
       <van-tabbar-item to="/" icon="shop-o">网点</van-tabbar-item>
+      <van-tabbar-item to="/tidy" icon="brush-o">内务</van-tabbar-item>
       <van-tabbar-item to="/orders" icon="orders-o">订单</van-tabbar-item>
       <van-tabbar-item to="/messages" icon="chat-o">消息</van-tabbar-item>
     </van-tabbar>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Box,
+  Brush,
   ChatDotRound,
   Clock,
   DataLine,
@@ -8,6 +9,7 @@ import {
   List,
   Money,
   Shop,
+  Stamp,
   Ticket,
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
@@ -21,6 +23,7 @@ const route = useRoute();
 
 const isStaff = auth.me?.role === "STAFF";
 const isAdmin = auth.me?.role === "ADMIN";
+const isMerchant = auth.me?.role === "MERCHANT";
 
 function logout(): void {
   auth.logout();
@@ -36,11 +39,17 @@ function logout(): void {
         <span class="brand__mark">洗</span>
         <div>
           <strong>校园洗衣</strong>
-          <small>管理后台</small>
+          <small>{{ isMerchant ? "商家工作台" : "管理后台" }}</small>
         </div>
       </div>
 
       <el-menu :default-active="String(route.name ?? 'orders')" router class="menu">
+        <template v-if="isMerchant">
+          <el-menu-item index="tidy-work" :route="{ name: 'tidy-work' }">
+            <el-icon><Brush /></el-icon>
+            <span>内务接单</span>
+          </el-menu-item>
+        </template>
         <template v-if="isStaff">
           <el-menu-item index="orders" :route="{ name: 'orders' }">
             <el-icon><List /></el-icon>
@@ -79,6 +88,10 @@ function logout(): void {
           <el-menu-item index="refunds" :route="{ name: 'refunds' }">
             <el-icon><Money /></el-icon>
             <span>退款管理</span>
+          </el-menu-item>
+          <el-menu-item index="merchants" :route="{ name: 'merchants' }">
+            <el-icon><Stamp /></el-icon>
+            <span>商家审核</span>
           </el-menu-item>
         </template>
       </el-menu>

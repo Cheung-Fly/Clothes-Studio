@@ -4,6 +4,7 @@ import type {
   AdminStore,
   CouponItem,
   Me,
+  MerchantApplication,
   Order,
   OrderList,
   PickupBatchResponse,
@@ -11,6 +12,9 @@ import type {
   RefundableOrder,
   ReportSummary,
   ReviewList,
+  TidyMessage,
+  TidyTask,
+  TidyTaskList,
   TokenResponse,
 } from "./types";
 
@@ -260,6 +264,56 @@ export const api = {
     return request(`/admin/orders/${orderNo}/refund`, {
       method: "POST",
       body: JSON.stringify({ reason }),
+    });
+  },
+  adminMerchants(status?: string): Promise<MerchantApplication[]> {
+    return request(`/admin/tidy/merchants${query({ status })}`);
+  },
+  adminReviewMerchant(
+    id: number,
+    approve: boolean,
+    note: string | null,
+  ): Promise<MerchantApplication> {
+    return request(`/admin/tidy/merchants/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ approve, note }),
+    });
+  },
+  async adminMerchantLicense(id: number): Promise<Blob> {
+    const headers = new Headers();
+    if (accessToken) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+    const path = `/admin/tidy/merchants/${id}/license`;
+    let response = await fetch(`${BASE}${path}`, { headers });
+    if (response.status === 401 && (await refreshOnce())) {
+      headers.set("Authorization", `Bearer ${accessToken}`);
+      response = await fetch(`${BASE}${path}`, { headers });
+    }
+    if (!response.ok) {
+      throw new ApiError(response.status, "资质图片加载失败", response.status);
+    }
+    return response.blob();
+  },
+  tidyPlaza(): Promise<TidyTask[]> {
+    return request("/tidy/plaza");
+  },
+  tidyMine(): Promise<TidyTaskList> {
+    return request("/tidy/tasks/mine");
+  },
+  acceptTidyTask(taskNo: string): Promise<TidyTask> {
+    return request(`/tidy/tasks/${taskNo}/accept`, { method: "POST" });
+  },
+  tidyAction(taskNo: string, action: "start" | "submit"): Promise<TidyTask> {
+    return request(`/tidy/tasks/${taskNo}/${action}`, { method: "POST" });
+  },
+  tidyMessages(taskNo: string): Promise<TidyMessage[]> {
+    return request(`/tidy/tasks/${taskNo}/messages`);
+  },
+  sendTidyMessage(taskNo: string, content: string): Promise<TidyMessage> {
+    return request(`/tidy/tasks/${taskNo}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
     });
   },
   async adminReportCsv(from: string, to: string): Promise<Blob> {

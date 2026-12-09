@@ -4,7 +4,13 @@ import { getAccessToken } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 
 function defaultRoute(role?: string): { name: string } {
-  return role === "ADMIN" ? { name: "config-stores" } : { name: "orders" };
+  if (role === "ADMIN") {
+    return { name: "config-stores" };
+  }
+  if (role === "MERCHANT") {
+    return { name: "tidy-work" };
+  }
+  return { name: "orders" };
 }
 
 export const router = createRouter({
@@ -59,6 +65,18 @@ export const router = createRouter({
           name: "refunds",
           component: () => import("@/pages/RefundsPage.vue"),
           meta: { title: "退款管理", roles: ["ADMIN"] },
+        },
+        {
+          path: "merchants",
+          name: "merchants",
+          component: () => import("@/pages/MerchantReviewPage.vue"),
+          meta: { title: "商家审核", roles: ["ADMIN"] },
+        },
+        {
+          path: "tidy",
+          name: "tidy-work",
+          component: () => import("@/pages/TidyWorkPage.vue"),
+          meta: { title: "内务接单", roles: ["MERCHANT"] },
         },
         {
           path: "config/stores",

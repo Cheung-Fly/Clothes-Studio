@@ -56,3 +56,28 @@ export function formatTime(iso: string): string {
   const pad = (value: number): string => String(value).padStart(2, "0");
   return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+export const TIDY_STATUS_LABEL: Record<string, string> = {
+  PUBLISHED: "待接单",
+  ACCEPTED: "已接单",
+  IN_PROGRESS: "整理中",
+  SUBMITTED: "待确认",
+  COMPLETED: "已完成",
+  CANCELLED: "已取消",
+};
+
+export const TIDY_STATUS_TONE: Record<
+  string,
+  "primary" | "success" | "warning" | "danger" | "default"
+> = {
+  PUBLISHED: "warning",
+  ACCEPTED: "primary",
+  IN_PROGRESS: "primary",
+  SUBMITTED: "warning",
+  COMPLETED: "success",
+  CANCELLED: "default",
+};
+
+export function tidyStatusLabel(status: string): string {
+  return TIDY_STATUS_LABEL[status] ?? status;
+}

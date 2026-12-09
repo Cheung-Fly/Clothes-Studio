@@ -3,8 +3,10 @@ export interface Me {
   role: string;
   display_name: string;
   campus_id: number;
+  campus_name: string | null;
   store_id: number | null;
   phone_masked: string | null;
+  merchant_status: string | null;
 }
 
 export interface TokenResponse {
@@ -129,4 +131,75 @@ export interface ReviewPayload {
   rating: number;
   tags: string[];
   content: string | null;
+}
+
+export interface Campus {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface Building {
+  id: number;
+  name: string;
+}
+
+export interface TidyTask {
+  task_no: string;
+  title: string;
+  description: string;
+  requirements: string | null;
+  amount_cents: number;
+  status: string;
+  source: string;
+  building_id: number | null;
+  building_name: string | null;
+  room: string | null;
+  scheduled_at: string | null;
+  created_at: string;
+  accepted_at: string | null;
+  completed_at: string | null;
+  publisher_id: number;
+  publisher_name: string;
+  taker_user_id: number | null;
+  taker_name: string | null;
+  is_publisher: boolean;
+  is_taker: boolean;
+  can_accept: boolean;
+  can_chat: boolean;
+}
+
+export interface TidyTaskList {
+  published: TidyTask[];
+  taken: TidyTask[];
+}
+
+export interface TidyMessage {
+  id: number;
+  sender_id: number;
+  sender_name: string;
+  content: string;
+  created_at: string;
+}
+
+export interface MerchantPublic {
+  user_id: number;
+  business_name: string;
+  description: string | null;
+  base_price_cents: number;
+  contact_name: string;
+}
+
+export interface MerchantApply {
+  id: number;
+  user_id: number;
+  business_name: string;
+  contact_name: string;
+  contact_phone: string;
+  license_no: string;
+  description: string | null;
+  base_price_cents: number;
+  status: string;
+  review_note: string | null;
+  created_at: string;
 }

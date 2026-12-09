@@ -16,7 +16,7 @@ export const useAuthStore = defineStore("admin-auth", {
       const tokens = await api.login(account, password);
       setTokens(tokens.access_token, tokens.refresh_token);
       const me = await api.me();
-      if (me.role !== "STAFF" && me.role !== "ADMIN") {
+      if (me.role !== "STAFF" && me.role !== "ADMIN" && me.role !== "MERCHANT") {
         setTokens(null, null);
         throw new Error("该账号无权登录管理后台");
       }

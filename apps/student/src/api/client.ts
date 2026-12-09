@@ -1,5 +1,9 @@
 import type {
+  Building,
+  Campus,
   Me,
+  MerchantApply,
+  MerchantPublic,
   NotificationItem,
   NotificationList,
   Order,
@@ -10,6 +14,9 @@ import type {
   Slot,
   Store,
   StoreDetail,
+  TidyMessage,
+  TidyTask,
+  TidyTaskList,
   TokenResponse,
 } from "./types";
 
@@ -223,5 +230,79 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+  campuses(q?: string): Promise<Campus[]> {
+    return request(`/campuses${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  },
+  buildings(campusId: number): Promise<Building[]> {
+    return request(`/campuses/${campusId}/buildings`);
+  },
+  switchCampus(campusId: number): Promise<Campus> {
+    return request("/auth/campus", {
+      method: "POST",
+      body: JSON.stringify({ campus_id: campusId }),
+    });
+  },
+  tidyPlaza(params: { building_id?: number; q?: string } = {}): Promise<TidyTask[]> {
+    const search = new URLSearchParams();
+    if (params.building_id) {
+      search.set("building_id", String(params.building_id));
+    }
+    if (params.q) {
+      search.set("q", params.q);
+    }
+    const query = search.toString();
+    return request(`/tidy/plaza${query ? `?${query}` : ""}`);
+  },
+  tidyMine(): Promise<TidyTaskList> {
+    return request("/tidy/tasks/mine");
+  },
+  tidyTask(taskNo: string): Promise<TidyTask> {
+    return request(`/tidy/tasks/${taskNo}`);
+  },
+  createTidyTask(payload: {
+    title: string;
+    description: string;
+    requirements: string | null;
+    amount_cents: number;
+    building_id: number | null;
+    room: string | null;
+    merchant_user_id?: number | null;
+  }): Promise<TidyTask> {
+    return request("/tidy/tasks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  acceptTidyTask(taskNo: string): Promise<TidyTask> {
+    return request(`/tidy/tasks/${taskNo}/accept`, { method: "POST" });
+  },
+  tidyAction(
+    taskNo: string,
+    action: "start" | "submit" | "confirm" | "cancel",
+  ): Promise<TidyTask> {
+    return request(`/tidy/tasks/${taskNo}/${action}`, { method: "POST" });
+  },
+  tidyMessages(taskNo: string, afterId?: number): Promise<TidyMessage[]> {
+    return request(`/tidy/tasks/${taskNo}/messages${afterId ? `?after_id=${afterId}` : ""}`);
+  },
+  sendTidyMessage(taskNo: string, content: string): Promise<TidyMessage> {
+    return request(`/tidy/tasks/${taskNo}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
+  },
+  tidyMerchants(): Promise<MerchantPublic[]> {
+    return request("/tidy/merchants");
+  },
+  myMerchant(): Promise<MerchantApply> {
+    return request("/tidy/merchants/me");
+  },
+  async applyMerchant(form: FormData): Promise<MerchantApply> {
+    const response = await authorizedFetch("/tidy/merchants/apply", {
+      method: "POST",
+      body: form,
+    });
+    return parseResponse<MerchantApply>(response, "提交失败");
   },
 };

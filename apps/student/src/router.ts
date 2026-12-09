@@ -36,6 +36,31 @@ export const router = createRouter({
       name: "messages",
       component: () => import("@/pages/MessagesPage.vue"),
     },
+    {
+      path: "/tidy",
+      name: "tidy",
+      component: () => import("@/pages/TidyPlazaPage.vue"),
+    },
+    {
+      path: "/tidy/publish",
+      name: "tidy-publish",
+      component: () => import("@/pages/TidyPublishPage.vue"),
+    },
+    {
+      path: "/tidy/tasks/:taskNo",
+      name: "tidy-detail",
+      component: () => import("@/pages/TidyDetailPage.vue"),
+    },
+    {
+      path: "/tidy/merchant/apply",
+      name: "merchant-apply",
+      component: () => import("@/pages/MerchantApplyPage.vue"),
+    },
+    {
+      path: "/campus",
+      name: "campus",
+      component: () => import("@/pages/CampusSearchPage.vue"),
+    },
   ],
   scrollBehavior() {
     return { top: 0 };
