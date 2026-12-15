@@ -8,7 +8,6 @@ class Role(StrEnum):
     STUDENT = "STUDENT"
     STAFF = "STAFF"
     ADMIN = "ADMIN"
-    MERCHANT = "MERCHANT"
 
 
 @dataclass(frozen=True, slots=True)

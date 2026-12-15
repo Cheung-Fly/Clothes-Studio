@@ -10,7 +10,7 @@ from app.models.base import Base, IdMixin, TimestampMixin
 
 
 class MerchantProfile(IdMixin, TimestampMixin, Base):
-    """商家资质档案：提交营业资质，管理员审核通过后角色升级为 MERCHANT。"""
+    """商家资质档案：同一个学生账号可同时作为用户与认证商家。"""
 
     __tablename__ = "merchant_profiles"
 

@@ -99,6 +99,8 @@ $env:PYTHONPATH = "."
 
 ## 校区与内务整理
 
+> v2.2.0 起统一账号：没有单独的 `MERCHANT` 角色，商家身份由 `merchant_profiles.status = APPROVED` 表示；学生端同时承载发单、接单、评价与「我的店铺」套餐管理，管理后台仅 `STAFF` / `ADMIN` 登录。
+
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/v1/campuses?q=` | 学校搜索 |

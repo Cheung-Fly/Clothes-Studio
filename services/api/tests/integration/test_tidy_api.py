@@ -189,8 +189,14 @@ async def test_merchant_apply_approve_and_take_order(
     assert approved.json()["status"] == "APPROVED"
 
     me = (await client.get(f"{BASE}/auth/me", headers=applicant)).json()
-    assert me["role"] == "MERCHANT"
+    assert me["role"] == "STUDENT"
     assert me["merchant_status"] == "APPROVED"
+
+    # 同一账号仍是学生：可以继续发布需求，也能作为商家被直选或接广场单。
+    own_task = await _create_task(
+        client, applicant, seed, title="商家也能发布需求", amount_cents=1200
+    )
+    assert own_task["publisher_id"] == seed["student2_id"]
 
     merchants = (await client.get(f"{TIDY}/merchants", headers=student)).json()
     assert any(item["business_name"] == "洁净家政" for item in merchants)
@@ -205,6 +211,18 @@ async def test_merchant_apply_approve_and_take_order(
     assert direct["status"] == "ACCEPTED"
     assert direct["source"] == "DIRECT"
     assert direct["taker_user_id"] == seed["student2_id"]
+
+    self_order = await client.post(
+        f"{TIDY}/tasks",
+        json={
+            "title": "给自己下单",
+            "description": "x",
+            "amount_cents": 100,
+            "merchant_user_id": seed["student2_id"],
+        },
+        headers=applicant,
+    )
+    assert self_order.status_code == 400
 
 
 async def test_direct_order_requires_approved_merchant(

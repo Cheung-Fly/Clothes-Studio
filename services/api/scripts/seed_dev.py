@@ -23,6 +23,7 @@ from app.models import (
     Building,
     Campus,
     MerchantProfile,
+    MerchantService,
     ServiceItem,
     SlotCapacity,
     StaffProfile,
@@ -255,11 +256,13 @@ async def main() -> None:
         merchant_user = await _get_or_create_user(
             session,
             campus_id=campus.id,
-            role="MERCHANT",
+            role="STUDENT",
             login_name="merchant01",
             password_hash=hash_password(DEMO_PASSWORD),
             display_name="洁净家政",
         )
+        if merchant_user.role != "STUDENT":
+            merchant_user.role = "STUDENT"
         pending_user = await _get_or_create_user(
             session,
             campus_id=campus.id,
@@ -300,6 +303,24 @@ async def main() -> None:
                         status=status,
                     )
                 )
+
+        demo_service = (
+            await session.execute(
+                select(MerchantService).where(
+                    MerchantService.merchant_user_id == merchant_user.id,
+                    MerchantService.name == "标准整理",
+                )
+            )
+        ).scalar_one_or_none()
+        if demo_service is None:
+            session.add(
+                MerchantService(
+                    merchant_user_id=merchant_user.id,
+                    name="标准整理",
+                    description="桌面、地面与垃圾清理",
+                    price_cents=3000,
+                )
+            )
 
         await session.commit()
 

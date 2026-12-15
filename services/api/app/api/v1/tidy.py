@@ -50,7 +50,7 @@ async def merchant_services(
     session: Annotated[AsyncSession, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> list[MerchantServiceOut]:
-    if principal.role not in (Role.STUDENT, Role.MERCHANT, Role.ADMIN):
+    if principal.role not in (Role.STUDENT, Role.ADMIN):
         raise DomainError(ErrorCode.FORBIDDEN, "无权查看服务套餐")
     return await TidyService(session, settings).merchant_services(merchant_user_id)
 

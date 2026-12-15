@@ -101,6 +101,8 @@ class TidyService:
             service_name = service.name
 
         if payload.merchant_user_id is not None:
+            if payload.merchant_user_id == principal.user_id:
+                raise DomainError(ErrorCode.INVALID_PARAM, "不能给自己下单")
             merchant = await self._approved_merchant(payload.merchant_user_id)
             if merchant.campus_id != principal.campus_id:
                 raise DomainError(ErrorCode.INVALID_PARAM, "商家不属于当前校区")
@@ -138,8 +140,8 @@ class TidyService:
         keyword: str | None,
         limit: int = 50,
     ) -> list[TidyTaskOut]:
-        if principal.role not in (Role.STUDENT, Role.MERCHANT):
-            raise DomainError(ErrorCode.FORBIDDEN, "仅学生或商家可以进入接单广场")
+        if principal.role is not Role.STUDENT:
+            raise DomainError(ErrorCode.FORBIDDEN, "仅学生可以进入接单广场")
         statement = select(TidyTask).where(
             TidyTask.campus_id == principal.campus_id,
             TidyTask.status == TidyStatus.PUBLISHED.value,
@@ -194,12 +196,8 @@ class TidyService:
         if task.publisher_id == principal.user_id:
             raise DomainError(ErrorCode.FORBIDDEN, "不能接自己发布的需求")
 
-        if principal.role is Role.MERCHANT:
-            merchant = await self._my_merchant(principal)
-            if merchant.status != "APPROVED":
-                raise DomainError(ErrorCode.FORBIDDEN, "商家资质尚未审核通过")
-        elif principal.role is not Role.STUDENT:
-            raise DomainError(ErrorCode.FORBIDDEN, "仅学生或商家可以接单")
+        if principal.role is not Role.STUDENT:
+            raise DomainError(ErrorCode.FORBIDDEN, "仅学生可以接单")
 
         target = next_status(TidyStatus(task.status), TidyAction.ACCEPT)
         result = await self._session.execute(
@@ -515,6 +513,7 @@ class TidyService:
             .where(
                 MerchantProfile.campus_id == principal.campus_id,
                 MerchantProfile.status == "APPROVED",
+                MerchantProfile.user_id != principal.user_id,
             )
             .order_by(MerchantProfile.base_price_cents)
             .limit(50)
@@ -587,10 +586,6 @@ class TidyService:
         merchant.review_note = note
         merchant.reviewed_by = principal.user_id
         merchant.reviewed_at = datetime.now(UTC)
-        if approve:
-            user = await self._session.get(User, merchant.user_id)
-            if user is not None:
-                user.role = Role.MERCHANT.value
         await self._session.commit()
         return merchant
 
@@ -644,7 +639,7 @@ class TidyService:
         can_accept = (
             task.status == TidyStatus.PUBLISHED.value
             and not is_publisher
-            and principal.role in (Role.STUDENT, Role.MERCHANT)
+            and principal.role is Role.STUDENT
         )
         reviewed = (
             await self._session.execute(select(TidyReview.id).where(TidyReview.task_id == task.id))
