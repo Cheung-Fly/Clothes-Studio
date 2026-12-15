@@ -330,4 +330,26 @@ export const api = {
   merchantServices(userId: number): Promise<MerchantService[]> {
     return request(`/tidy/merchants/${userId}/services`);
   },
+  ownServices(): Promise<MerchantService[]> {
+    return request("/tidy/merchant/services");
+  },
+  createService(payload: {
+    name: string;
+    description: string | null;
+    price_cents: number;
+  }): Promise<MerchantService> {
+    return request("/tidy/merchant/services", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateService(
+    id: number,
+    payload: { name?: string; description?: string; price_cents?: number; status?: string },
+  ): Promise<MerchantService> {
+    return request(`/tidy/merchant/services/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
 };

@@ -5,7 +5,6 @@ import type {
   CouponItem,
   Me,
   MerchantApplication,
-  MerchantService,
   Order,
   OrderList,
   PickupBatchResponse,
@@ -13,9 +12,6 @@ import type {
   RefundableOrder,
   ReportSummary,
   ReviewList,
-  TidyMessage,
-  TidyTask,
-  TidyTaskList,
   TokenResponse,
 } from "./types";
 
@@ -295,49 +291,6 @@ export const api = {
       throw new ApiError(response.status, "资质图片加载失败", response.status);
     }
     return response.blob();
-  },
-  tidyPlaza(): Promise<TidyTask[]> {
-    return request("/tidy/plaza");
-  },
-  tidyMine(): Promise<TidyTaskList> {
-    return request("/tidy/tasks/mine");
-  },
-  acceptTidyTask(taskNo: string): Promise<TidyTask> {
-    return request(`/tidy/tasks/${taskNo}/accept`, { method: "POST" });
-  },
-  tidyAction(taskNo: string, action: "start" | "submit"): Promise<TidyTask> {
-    return request(`/tidy/tasks/${taskNo}/${action}`, { method: "POST" });
-  },
-  tidyMessages(taskNo: string): Promise<TidyMessage[]> {
-    return request(`/tidy/tasks/${taskNo}/messages`);
-  },
-  sendTidyMessage(taskNo: string, content: string): Promise<TidyMessage> {
-    return request(`/tidy/tasks/${taskNo}/messages`, {
-      method: "POST",
-      body: JSON.stringify({ content }),
-    });
-  },
-  ownServices(): Promise<MerchantService[]> {
-    return request("/tidy/merchant/services");
-  },
-  createService(payload: {
-    name: string;
-    description: string | null;
-    price_cents: number;
-  }): Promise<MerchantService> {
-    return request("/tidy/merchant/services", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-  updateService(
-    id: number,
-    payload: { price_cents?: number; status?: string },
-  ): Promise<MerchantService> {
-    return request(`/tidy/merchant/services/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
   },
   async adminReportCsv(from: string, to: string): Promise<Blob> {
     const headers = new Headers();

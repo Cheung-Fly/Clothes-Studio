@@ -82,7 +82,24 @@ function publish(merchant?: MerchantPublic): void {
             {{ auth.me?.campus_name ?? "选择学校" }} ›
           </button>
         </div>
-        <van-button size="small" round plain type="primary" @click="router.push({ name: 'merchant-apply' })">
+        <van-button
+          v-if="auth.me?.merchant_status === 'APPROVED'"
+          size="small"
+          round
+          plain
+          type="primary"
+          @click="router.push({ name: 'merchant-shop' })"
+        >
+          我的店铺
+        </van-button>
+        <van-button
+          v-else
+          size="small"
+          round
+          plain
+          type="primary"
+          @click="router.push({ name: 'merchant-apply' })"
+        >
           商家入驻
         </van-button>
       </div>

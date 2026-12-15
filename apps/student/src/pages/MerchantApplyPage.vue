@@ -87,11 +87,17 @@ async function submit(): Promise<void> {
         </div>
         <p v-if="merchant.review_note" class="muted">审核意见：{{ merchant.review_note }}</p>
         <p v-if="merchant.status === 'APPROVED'" class="muted">
-          已通过审核，可进入接单广场接单，或在学生端被直接选择。
+          已通过审核，可接单、被直接选择并管理套餐；同一个账号仍然可以正常发布需求。
         </p>
+        <p v-else-if="merchant.status === 'PENDING'" class="muted">资质审核中，请耐心等待；期间仍可正常发布需求与接单。</p>
+        <div v-if="merchant.status === 'APPROVED'" class="card-actions">
+          <van-button block round type="primary" @click="router.push({ name: 'merchant-shop' })">
+            管理我的服务套餐
+          </van-button>
+        </div>
       </div>
 
-      <template v-if="merchant?.status !== 'APPROVED'">
+      <template v-if="!merchant || merchant.status === 'REJECTED'">
         <div class="section-title">资质信息</div>
         <div class="card stack">
           <van-field v-model="businessName" label="商家名称" maxlength="64" placeholder="例如：洁净家政" />
@@ -139,5 +145,9 @@ async function submit(): Promise<void> {
 
 .submit {
   margin-top: 20px;
+}
+
+.card-actions {
+  margin-top: 14px;
 }
 </style>

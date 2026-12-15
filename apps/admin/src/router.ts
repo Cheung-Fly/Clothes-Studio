@@ -7,9 +7,6 @@ function defaultRoute(role?: string): { name: string } {
   if (role === "ADMIN") {
     return { name: "config-stores" };
   }
-  if (role === "MERCHANT") {
-    return { name: "tidy-work" };
-  }
   return { name: "orders" };
 }
 
@@ -71,12 +68,6 @@ export const router = createRouter({
           name: "merchants",
           component: () => import("@/pages/MerchantReviewPage.vue"),
           meta: { title: "商家审核", roles: ["ADMIN"] },
-        },
-        {
-          path: "tidy",
-          name: "tidy-work",
-          component: () => import("@/pages/TidyWorkPage.vue"),
-          meta: { title: "内务接单", roles: ["MERCHANT"] },
         },
         {
           path: "config/stores",

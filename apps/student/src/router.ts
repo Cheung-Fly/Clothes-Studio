@@ -62,6 +62,11 @@ export const router = createRouter({
       component: () => import("@/pages/MerchantDetailPage.vue"),
     },
     {
+      path: "/tidy/shop",
+      name: "merchant-shop",
+      component: () => import("@/pages/MerchantShopPage.vue"),
+    },
+    {
       path: "/campus",
       name: "campus",
       component: () => import("@/pages/CampusSearchPage.vue"),
